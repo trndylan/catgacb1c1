@@ -1,0 +1,3108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sổ cắt gác — Quản lý & Phân công Lịch trực Cả Tháng</title>
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for .xlsx/.xls (with 100% offline fallback built-in) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            tealMil: {
+              DEFAULT: '#0f766e',
+              hover: '#0d5f59',
+              light: '#e6f5f3',
+              border: '#b5dfd9'
+            },
+            nightIndigo: '#5b4bc4'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-app: #f8fafc;
+      --card-bg: #ffffff;
+      --border-subtle: #e2e8f0;
+      --teal-main: #0f766e;
+      --teal-hover: #0d5f59;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-app);
+      color: #1e293b;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Sticky table headers & first column */
+    .table-scroll-wrap {
+      max-height: 74vh;
+      overflow: auto;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      background-color: #ffffff;
+      box-shadow: 2px 0 6px -3px rgba(15, 23, 42, 0.08);
+    }
+    .sticky-top-th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-corner {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 30;
+      background-color: #f8fafc;
+      box-shadow: 2px 0 6px -3px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Shift theme colors */
+    .shift-bar-amber { background-color: #fef3c7; color: #92400e; }
+    .shift-bar-blue { background-color: #e0ecff; color: #1e40af; }
+    .shift-bar-purple { background-color: #ede9fe; color: #5b21b6; }
+    .shift-bar-teal { background-color: #d5f3ef; color: #0f766e; }
+
+    .pill-amber { background-color: #fffbeb; border-color: #f59e0b; color: #78350f; }
+    .pill-blue { background-color: #eff6ff; border-color: #60a5fa; color: #1e3a8a; }
+    .pill-purple { background-color: #f5f3ff; border-color: #a78bfa; color: #4c1d95; }
+    .pill-teal { background-color: #f0fdfa; border-color: #2dd4bf; color: #115e59; }
+
+    /* Highlight / Dim for search */
+    .pill-highlight {
+      box-shadow: 0 0 0 2.5px #0f766e, 0 2px 6px rgba(15, 118, 110, 0.35);
+      transform: scale(1.03);
+      font-weight: 700;
+      z-index: 5;
+    }
+    .pill-dim { opacity: 0.25; }
+
+    /* Swap selection */
+    .swap-selected {
+      box-shadow: 0 0 0 2.5px #dc2626 !important;
+      background-color: #fef2f2 !important;
+      animation: pulseSwap 1.2s infinite;
+    }
+    @keyframes pulseSwap {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    /* Drag & Drop */
+    .dragging-row { opacity: 0.45; background-color: #e6f5f3; }
+    .drag-over-row { border-top: 2px solid #0f766e !important; }
+
+    /* Modal animation */
+    .modal-backdrop { animation: fadeIn 0.16s ease-out; }
+    .modal-panel { animation: slideUp 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    /* Print Styles (A4 Landscape + Signature Block) */
+    @media print {
+      @page { size: A4 landscape; margin: 8mm; }
+      body { background: #fff !important; font-size: 9.5px !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-container { max-width: 100% !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important; border: none !important; }
+      .table-scroll-wrap { max-height: none !important; overflow: visible !important; }
+      table { width: 100% !important; border-collapse: collapse !important; page-break-inside: auto; }
+      tr { page-break-inside: avoid; page-break-after: auto; }
+      th, td { border: 1px solid #cbd5e1 !important; padding: 2.5px 3.5px !important; }
+      .sticky-col, .sticky-top-th, .sticky-corner { position: static !important; box-shadow: none !important; }
+      .print-signature { display: flex !important; justify-content: space-between; margin-top: 16px; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none no-print"></div>
+
+  <!-- Main Wrapper -->
+  <div class="max-w-[1440px] w-full mx-auto px-3 sm:px-5 pt-4 pb-10 flex-1 print-container">
+
+    <!-- HEADER -->
+    <header class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3">
+      <!-- Left: Title & Unit -->
+      <div class="flex items-start sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Sổ cắt gác</h1>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 no-print" title="Dữ liệu tự động lưu trên trình duyệt, dùng không cần mạng">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Offline • Tự động lưu
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="header-unit-name" class="text-xs sm:text-sm text-slate-500 font-medium cursor-pointer hover:text-tealMil transition" onclick="openEditUnitModal()" title="Bấm để sửa tên đơn vị">Đại đội 3 (dữ liệu mẫu)</span>
+            <button onclick="openEditUnitModal()" class="text-slate-400 hover:text-tealMil p-0.5 no-print" title="Sửa tên đơn vị">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            </button>
+          </div>
+        </div>
+        <!-- Mobile Offline Badge -->
+        <span class="sm:hidden inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 no-print shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Offline
+        </span>
+      </div>
+
+      <!-- Right: Date range navigation + Actions -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 no-print">
+        <!-- Period Navigator -->
+        <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-xl px-1.5 py-1 shadow-2xs">
+          <button onclick="navigatePeriod(-1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 font-bold flex items-center justify-center transition" title="Kỳ trước">‹</button>
+          <div class="px-2 text-center cursor-pointer" onclick="openPeriodPickerModal()" title="Chọn tháng hoặc ngày">
+            <div id="header-period-label" class="text-[10px] font-bold uppercase tracking-wider text-tealMil">CẢ THÁNG</div>
+            <div id="header-date-range" class="text-xs sm:text-sm font-semibold text-slate-800 whitespace-nowrap">Tháng 12/2026 (31 ngày)</div>
+          </div>
+          <button onclick="navigatePeriod(1)" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 font-bold flex items-center justify-center transition" title="Kỳ sau">›</button>
+          <button onclick="jumpToToday()" class="ml-0.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-tealMil-light hover:text-tealMil text-slate-700 text-xs font-semibold transition">Hôm nay</button>
+        </div>
+
+        <button onclick="openBackupModal()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 active:scale-[0.98] transition shadow-2xs flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          <span>Cài ứng dụng</span>
+        </button>
+
+        <button onclick="openCurrentShiftModal()" class="px-3.5 py-2 rounded-xl bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold active:scale-[0.98] transition shadow-sm flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+          <span>Ca đang gác</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Print-only Header -->
+    <div class="hidden print-only mb-3 border-b border-slate-300 pb-2">
+      <div class="flex justify-between items-end">
+        <div>
+          <div class="text-base font-bold uppercase">SỔ CẮT GÁC — <span id="print-unit-name"></span></div>
+          <div class="text-xs text-slate-600" id="print-date-range"></div>
+        </div>
+        <div class="text-xs text-slate-500">Ngày in: <span id="print-now"></span></div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION TABS -->
+    <nav class="border-b border-slate-200 mb-4 overflow-x-auto no-scrollbar no-print">
+      <div class="flex items-center gap-1 sm:gap-2 min-w-max" id="main-tabs">
+        <button data-tab="schedule" onclick="switchTab('schedule')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 transition flex items-center gap-1.5">
+          <span>Bảng gác</span>
+          <span id="tab-warning-badge" class="hidden px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-red-600 text-white leading-none">0</span>
+        </button>
+        <button data-tab="personnel" onclick="switchTab('personnel')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition">Quân số</button>
+        <button data-tab="leaves" onclick="switchTab('leaves')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition">Nghỉ phép</button>
+        <button data-tab="stats" onclick="switchTab('stats')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition">Thống kê</button>
+        <button data-tab="history" onclick="switchTab('history')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition">Lịch sử</button>
+        <button data-tab="config" onclick="switchTab('config')" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition">Cấu hình</button>
+      </div>
+    </nav>
+
+    <!-- SAMPLE DATA BANNER -->
+    <div id="sample-banner" class="hidden mb-4 px-3.5 py-2.5 rounded-xl bg-tealMil-light border border-tealMil-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 no-print">
+      <div class="text-xs sm:text-sm text-teal-900">
+        Đang dùng dữ liệu mẫu. Vào <button onclick="switchTab('personnel')" class="font-bold underline hover:text-tealMil">Quân số</button> hoặc bấm <strong>Nhập Excel</strong> để nạp danh sách đơn vị của bạn.
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openExcelImportModal()" class="px-3 py-1.5 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs font-semibold transition">Nhập Excel ngay</button>
+        <button onclick="dismissBanner()" class="px-2.5 py-1.5 rounded-lg bg-white border border-tealMil-border text-slate-600 hover:bg-slate-50 text-xs font-medium transition">Ẩn</button>
+      </div>
+    </div>
+
+    <!-- TAB CONTENT CONTAINER -->
+    <main id="tab-content"></main>
+
+    <!-- Print-only Signature Block -->
+    <div class="hidden print-signature text-center text-xs">
+      <div class="w-1/3">
+        <div class="font-bold uppercase">Người lập bảng</div>
+        <div class="italic text-slate-500 mt-0.5">(Ký, ghi rõ họ tên)</div>
+        <div class="h-14"></div>
+      </div>
+      <div class="w-1/3">
+        <div class="font-bold uppercase">Trực ban đơn vị</div>
+        <div class="italic text-slate-500 mt-0.5">(Ký, ghi rõ họ tên)</div>
+        <div class="h-14"></div>
+      </div>
+      <div class="w-1/3">
+        <div class="font-bold uppercase">Chỉ huy đơn vị duyệt</div>
+        <div class="italic text-slate-500 mt-0.5">(Ký, đóng dấu)</div>
+        <div class="h-14"></div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="mt-8 pt-4 border-t border-slate-200/70 text-center text-xs text-slate-400 no-print">
+      Phần mềm <strong>Sổ cắt gác</strong> · Hỗ trợ cắt gác Cả tháng / Cả tuần / Theo ngày · 100% Offline trên PC &amp; Điện thoại · Hỗ trợ Excel (.xlsx, .xls, .csv)
+    </footer>
+  </div>
+
+  <!-- GENERIC MODAL CONTAINER -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden no-print"></div>
+
+  <!-- CONFIRM MODAL CONTAINER -->
+  <div id="confirm-root" class="fixed inset-0 z-[60] hidden no-print"></div>
+
+  <script>
+    /* =========================================================================
+       1. CONSTANTS, UTILITIES & DEFAULT DATA
+       ========================================================================= */
+    const STORAGE_KEY = 'so_cat_gac_offline_monthly_v3';
+
+    const SHIFT_COLORS = {
+      amber: { name: 'Vàng kem', bar: 'shift-bar-amber', pill: 'pill-amber', dot: '#b45309' },
+      blue: { name: 'Xanh dương', bar: 'shift-bar-blue', pill: 'pill-blue', dot: '#1d4ed8' },
+      purple: { name: 'Tím nhạt', bar: 'shift-bar-purple', pill: 'pill-purple', dot: '#6d28d9' },
+      teal: { name: 'Xanh ngọc', bar: 'shift-bar-teal', pill: 'pill-teal', dot: '#0f766e' }
+    };
+
+    const COLOR_CYCLE = ['amber', 'blue', 'purple', 'teal'];
+
+    const RANK_ORDER = [
+      'Đại tá', 'Thượng tá', 'Trung tá', 'Thiếu tá',
+      'Đại úy', 'Thượng úy', 'Trung úy', 'Thiếu úy',
+      'Thượng sĩ', 'Trung sĩ', 'Hạ sĩ', 'Binh nhất', 'Binh nhì'
+    ];
+
+    const DAY_NAMES_FULL = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+    const DAY_NAMES_SHORT = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+    function uid(prefix = 'id') {
+      return prefix + '_' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateISO(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(isoStr, days) {
+      const dt = parseDateISO(isoStr);
+      dt.setDate(dt.getDate() + days);
+      return formatDateISO(dt);
+    }
+
+    function getDaysInMonth(year, month1To12) {
+      return new Date(year, month1To12, 0).getDate();
+    }
+
+    function getMonthDates(year, month1To12) {
+      const count = getDaysInMonth(year, month1To12);
+      const mStr = String(month1To12).padStart(2, '0');
+      const arr = [];
+      for (let d = 1; d <= count; d++) {
+        arr.push(`${year}-${mStr}-${String(d).padStart(2, '0')}`);
+      }
+      return arr;
+    }
+
+    function formatDDMM(isoStr) {
+      const [, m, d] = isoStr.split('-');
+      return `${d}/${m}`;
+    }
+
+    function formatDDMMYYYY(isoStr) {
+      const [y, m, d] = isoStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function getTodayISO() {
+      return formatDateISO(new Date());
+    }
+
+    function getShortName(fullName) {
+      const parts = (fullName || '').trim().split(/\s+/);
+      if (parts.length <= 2) return fullName.trim();
+      return parts.slice(-2).join(' ');
+    }
+
+    function timeToMinutes(hhmm) {
+      const [h, m] = (hhmm || '00:00').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function getShiftDurationHours(shift) {
+      const start = timeToMinutes(shift.start);
+      let end = timeToMinutes(shift.end);
+      if (end <= start) end += 24 * 60;
+      return Math.round(((end - start) / 60) * 10) / 10;
+    }
+
+    function isNightTimeAuto(startStr, endStr) {
+      const s = timeToMinutes(startStr);
+      const e = timeToMinutes(endStr);
+      return s >= 22 * 60 || s < 6 * 60 || e < s;
+    }
+
+    function createDefaultData() {
+      const now = new Date();
+      const today = formatDateISO(now);
+      const soldiers = [
+        { name: 'Trần Quốc Bảo', rank: 'Hạ sĩ', squad: 'Tiểu đội 1' },
+        { name: 'Lê Minh Khang', rank: 'Binh nhất', squad: 'Tiểu đội 1' },
+        { name: 'Hoàng Anh Tuấn', rank: 'Hạ sĩ', squad: 'Tiểu đội 1' },
+        { name: 'Vũ Thanh Sơn', rank: 'Binh nhì', squad: 'Tiểu đội 2' },
+        { name: 'Đặng Quang Huy', rank: 'Binh nhất', squad: 'Tiểu đội 2' },
+        { name: 'Bùi Công Minh', rank: 'Hạ sĩ', squad: 'Tiểu đội 2' },
+        { name: 'Đỗ Hữu Phước', rank: 'Binh nhì', squad: 'Tiểu đội 2' },
+        { name: 'Dương Tiến Dũng', rank: 'Binh nhất', squad: 'Tiểu đội 2' },
+        { name: 'Lý Hoàng Nam', rank: 'Hạ sĩ', squad: 'Tiểu đội 1' },
+        { name: 'Phan Trọng Nghĩa', rank: 'Binh nhất', squad: 'Tiểu đội 3' },
+        { name: 'Võ Thành Đạt', rank: 'Binh nhất', squad: 'Tiểu đội 3' },
+        { name: 'Trịnh Xuân Trường', rank: 'Binh nhì', squad: 'Tiểu đội 3' },
+        { name: 'Mai Văn Toàn', rank: 'Hạ sĩ', squad: 'Tiểu đội 3' },
+        { name: 'Hồ Minh Quân', rank: 'Binh nhì', squad: 'Tiểu đội 2' },
+        { name: 'Lương Gia Bảo', rank: 'Binh nhì', squad: 'Tiểu đội 3' }
+      ].map((p, idx) => ({
+        id: 'p_s_' + (idx + 1),
+        name: p.name,
+        rank: p.rank,
+        squad: p.squad,
+        role: 'soldier',
+        active: true,
+        order: idx + 1
+      }));
+
+      const qncns = [
+        { name: 'Ngô Văn Long', rank: 'Thượng úy', squad: 'Ban chỉ huy' },
+        { name: 'Đinh Văn Kiên', rank: 'Thiếu úy', squad: 'Ban chỉ huy' },
+        { name: 'Cao Bá Lộc', rank: 'Trung úy', squad: 'Ban chỉ huy' }
+      ].map((p, idx) => ({
+        id: 'p_q_' + (idx + 1),
+        name: p.name,
+        rank: p.rank,
+        squad: p.squad,
+        role: 'qncn',
+        active: true,
+        order: idx + 1
+      }));
+
+      const positions = [
+        { id: 'pos_1', name: 'Cổng chính', soldierCount: 1, qncnCount: 1 },
+        { id: 'pos_2', name: 'Kho vũ khí', soldierCount: 1, qncnCount: 0 },
+        { id: 'pos_3', name: 'Trực ban', soldierCount: 1, qncnCount: 0 }
+      ];
+
+      const shiftTimes = [
+        ['Ca 1', '06:00', '08:00', false],
+        ['Ca 2', '08:00', '10:00', false],
+        ['Ca 3', '10:00', '12:00', false],
+        ['Ca 4', '12:00', '14:00', false],
+        ['Ca 5', '14:00', '16:00', false],
+        ['Ca 6', '16:00', '18:00', false],
+        ['Ca 7', '18:00', '20:00', false],
+        ['Ca 8', '20:00', '22:00', false],
+        ['Ca 9', '22:00', '00:00', true],
+        ['Ca 10', '00:00', '02:00', true],
+        ['Ca 11', '02:00', '04:00', true],
+        ['Ca 12', '04:00', '06:00', true]
+      ];
+
+      const shifts = shiftTimes.map((s, idx) => ({
+        id: 'sh_' + (idx + 1),
+        name: s[0],
+        start: s[1],
+        end: s[2],
+        isNight: s[3],
+        color: COLOR_CYCLE[idx % COLOR_CYCLE.length]
+      }));
+
+      const leaves = [
+        {
+          id: 'lv_1',
+          personId: 'p_s_3', // Hoàng Anh Tuấn
+          startDate: addDays(today, 1),
+          endDate: addDays(today, 3),
+          reason: 'Nghỉ phép năm'
+        },
+        {
+          id: 'lv_2',
+          personId: 'p_s_8', // Dương Tiến Dũng
+          startDate: addDays(today, 4),
+          endDate: addDays(today, 6),
+          reason: 'Việc gia đình'
+        }
+      ];
+
+      return {
+        unitName: 'Đại đội 3 (dữ liệu mẫu)',
+        selectedYear: now.getFullYear(),
+        selectedMonth: now.getMonth() + 1, // 1..12
+        weekStartDate: today,
+        selectedDayDate: today,
+        showBanner: true,
+        showOrderNumbers: false,
+        config: {
+          qncnStartShiftIdx: 0, // Ca 1
+          qncnEndShiftIdx: 7,   // Ca 8
+          minRestShifts: 2      // Default 2 shifts rest
+        },
+        positions,
+        shifts,
+        personnel: [...soldiers, ...qncns],
+        leaves,
+        schedule: {},
+        history: []
+      };
+    }
+
+    /* =========================================================================
+       2. GLOBAL STATE & STORAGE
+       ========================================================================= */
+    let state = null;
+    let ui = {
+      activeTab: 'schedule',
+      viewMode: 'month', // 'month' | 'week' | 'day'
+      monthWeekFilter: 'all', // 'all' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5'
+      statsScope: 'month', // 'month' | 'week'
+      statsFilter: 'all', // 'all' | 'soldier' | 'qncn'
+      searchSchedule: '',
+      searchPersonnel: '',
+      swapMode: false,
+      swapSource: null,
+      warningsExpanded: true,
+      bulkSelectMode: false,
+      selectedPersonIds: new Set(),
+      dragPersonId: null,
+      liveTimer: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          state = JSON.parse(raw);
+          const now = new Date();
+          if (!state.selectedYear) state.selectedYear = now.getFullYear();
+          if (!state.selectedMonth) state.selectedMonth = now.getMonth() + 1;
+          if (!state.weekStartDate) state.weekStartDate = getTodayISO();
+          if (!state.selectedDayDate) state.selectedDayDate = getTodayISO();
+          if (!state.config) state.config = { qncnStartShiftIdx: 0, qncnEndShiftIdx: 7, minRestShifts: 2 };
+          if (!state.history) state.history = [];
+          if (!state.leaves) state.leaves = [];
+          if (!state.schedule) state.schedule = {};
+          autoArchivePastDays();
+          return;
+        }
+      } catch (e) {
+        console.error('Lỗi đọc localStorage:', e);
+      }
+      state = createDefaultData();
+      // Auto assign current month on first boot
+      autoAssignRange(getMonthDates(state.selectedYear, state.selectedMonth), false, false);
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Không thể lưu vào trình duyệt (bộ nhớ đầy). Hãy sao lưu JSON!', 'error');
+      }
+    }
+
+    function autoArchivePastDays() {
+      const today = getTodayISO();
+      const datesInSchedule = Object.keys(state.schedule || {}).sort();
+      let archivedCount = 0;
+      for (const dt of datesInSchedule) {
+        if (dt < today) {
+          const already = state.history.some(h => h.date === dt && h.auto);
+          if (!already) {
+            state.history.unshift({
+              id: uid('hist'),
+              date: dt,
+              savedAt: new Date().toISOString(),
+              unitName: state.unitName,
+              label: `Tự động lưu ngày ${formatDDMMYYYY(dt)}`,
+              auto: true,
+              shifts: JSON.parse(JSON.stringify(state.shifts)),
+              positions: JSON.parse(JSON.stringify(state.positions)),
+              scheduleDay: JSON.parse(JSON.stringify(state.schedule[dt])),
+              personnelMap: Object.fromEntries(state.personnel.map(p => [p.id, { name: p.name, rank: p.rank, squad: p.squad, role: p.role }]))
+            });
+            archivedCount++;
+          }
+        }
+      }
+      if (state.history.length > 400) state.history = state.history.slice(0, 400);
+      if (archivedCount > 0) saveState();
+    }
+
+    /* Date Scope Helpers */
+    function getCurrentMonthAllDates() {
+      return getMonthDates(state.selectedYear, state.selectedMonth);
+    }
+
+    function getCurrentWeekDates() {
+      const arr = [];
+      for (let i = 0; i < 7; i++) arr.push(addDays(state.weekStartDate, i));
+      return arr;
+    }
+
+    function getActiveScopeDates() {
+      if (ui.viewMode === 'month') return getCurrentMonthAllDates();
+      if (ui.viewMode === 'week') return getCurrentWeekDates();
+      return [state.selectedDayDate];
+    }
+
+    function getDisplayDatesForTable() {
+      if (ui.viewMode === 'week') return getCurrentWeekDates();
+      if (ui.viewMode === 'day') return [state.selectedDayDate];
+      const all = getCurrentMonthAllDates();
+      if (ui.monthWeekFilter === 'w1') return all.slice(0, 7);
+      if (ui.monthWeekFilter === 'w2') return all.slice(7, 14);
+      if (ui.monthWeekFilter === 'w3') return all.slice(14, 21);
+      if (ui.monthWeekFilter === 'w4') return all.slice(21, 28);
+      if (ui.monthWeekFilter === 'w5') return all.slice(28);
+      return all;
+    }
+
+    function getPersonById(id) {
+      return state.personnel.find(p => p.id === id);
+    }
+
+    function isPersonOnLeave(personId, dateISO) {
+      return state.leaves.some(lv => lv.personId === personId && dateISO >= lv.startDate && dateISO <= lv.endDate);
+    }
+
+    function isQncnShift(shiftIdx) {
+      return shiftIdx >= state.config.qncnStartShiftIdx && shiftIdx <= state.config.qncnEndShiftIdx;
+    }
+
+    function getRequiredCounts(pos, shiftIdx) {
+      const soldierReq = Number(pos.soldierCount) || 0;
+      const qncnReq = isQncnShift(shiftIdx) ? (Number(pos.qncnCount) || 0) : 0;
+      return { soldierReq, qncnReq, total: soldierReq + qncnReq };
+    }
+
+    function getAssignedIds(dateISO, shiftId, posId) {
+      return (state.schedule[dateISO] && state.schedule[dateISO][shiftId] && state.schedule[dateISO][shiftId][posId]) || [];
+    }
+
+    function setAssignedIds(dateISO, shiftId, posId, ids) {
+      if (!state.schedule[dateISO]) state.schedule[dateISO] = {};
+      if (!state.schedule[dateISO][shiftId]) state.schedule[dateISO][shiftId] = {};
+      state.schedule[dateISO][shiftId][posId] = ids;
+    }
+
+    /* =========================================================================
+       3. ANALYSIS ENGINE (SUPPORTS ANY DATE ARRAY: MONTH / WEEK / DAY)
+       ========================================================================= */
+    function analyzeDates(dates) {
+      let totalSlots = 0;
+      let filledSlots = 0;
+      let missingCount = 0;
+      let totalHours = 0;
+      const warnings = [];
+      const conflicts = [];
+      const cellConflicts = new Set();
+
+      const personStats = {};
+      state.personnel.forEach(p => {
+        personStats[p.id] = { total: 0, day: 0, night: 0, hours: 0 };
+      });
+
+      const dailyStats = dates.map(d => ({ date: d, filled: 0, total: 0 }));
+      const lastShiftByPerson = {};
+
+      // Pre-seed lastShiftByPerson from the day right before dates[0] so midnight rest check works across boundaries!
+      if (dates.length > 0 && state.shifts.length > 0) {
+        const prevDate = addDays(dates[0], -1);
+        if (state.schedule[prevDate]) {
+          state.shifts.forEach((sh, shIdx) => {
+            const globalIdx = -state.shifts.length + shIdx;
+            state.positions.forEach(pos => {
+              getAssignedIds(prevDate, sh.id, pos.id).forEach(pid => {
+                lastShiftByPerson[pid] = { globalIdx, date: prevDate, shiftName: sh.name };
+              });
+            });
+          });
+        }
+      }
+
+      const minRest = Number(state.config.minRestShifts) || 0;
+
+      dates.forEach((dateISO, dayIdx) => {
+        const dtObj = parseDateISO(dateISO);
+        const dayLabel = `${DAY_NAMES_FULL[dtObj.getDay()]} ${formatDDMM(dateISO)}`;
+
+        state.shifts.forEach((shift, shiftIdx) => {
+          const globalIdx = dayIdx * state.shifts.length + shiftIdx;
+          const duration = getShiftDurationHours(shift);
+          const seenInShift = new Map();
+
+          state.positions.forEach(pos => {
+            const { soldierReq, qncnReq, total } = getRequiredCounts(pos, shiftIdx);
+            totalSlots += total;
+            dailyStats[dayIdx].total += total;
+
+            const assignedRaw = getAssignedIds(dateISO, shift.id, pos.id);
+            const assignedPeople = assignedRaw.map(id => getPersonById(id)).filter(Boolean);
+
+            const curSoldiers = assignedPeople.filter(p => p.role === 'soldier').length;
+            const curQncn = assignedPeople.filter(p => p.role === 'qncn').length;
+
+            const effFilled = Math.min(curSoldiers, soldierReq) + Math.min(curQncn, qncnReq);
+            filledSlots += effFilled;
+            dailyStats[dayIdx].filled += effFilled;
+
+            if (curSoldiers < soldierReq) {
+              const diff = soldierReq - curSoldiers;
+              missingCount += diff;
+              warnings.push({
+                type: 'missing',
+                badge: `Thiếu ${diff} Chiến sĩ`,
+                text: `${dayLabel} · ${shift.name} · ${pos.name}`,
+                date: dateISO,
+                shiftId: shift.id,
+                posId: pos.id
+              });
+            }
+            if (curQncn < qncnReq) {
+              const diff = qncnReq - curQncn;
+              missingCount += diff;
+              warnings.push({
+                type: 'missing',
+                badge: `Thiếu ${diff} QNCN`,
+                text: `${dayLabel} · ${shift.name} · ${pos.name}`,
+                date: dateISO,
+                shiftId: shift.id,
+                posId: pos.id
+              });
+            }
+
+            assignedPeople.forEach(p => {
+              if (personStats[p.id]) {
+                personStats[p.id].total++;
+                if (shift.isNight) personStats[p.id].night++;
+                else personStats[p.id].day++;
+                personStats[p.id].hours = Math.round((personStats[p.id].hours + duration) * 10) / 10;
+                totalHours = Math.round((totalHours + duration) * 10) / 10;
+              }
+
+              if (isPersonOnLeave(p.id, dateISO)) {
+                conflicts.push({
+                  type: 'conflict',
+                  badge: 'Đang nghỉ phép',
+                  text: `${p.name} đang nghỉ phép (${dayLabel} · ${shift.name} · ${pos.name})`,
+                  date: dateISO, shiftId: shift.id, posId: pos.id
+                });
+                cellConflicts.add(`${dateISO}|${shift.id}|${pos.id}`);
+              }
+
+              if (seenInShift.has(p.id)) {
+                conflicts.push({
+                  type: 'conflict',
+                  badge: 'Trùng ca',
+                  text: `${p.name} trùng ca (${seenInShift.get(p.id)} & ${pos.name} · ${dayLabel} · ${shift.name})`,
+                  date: dateISO, shiftId: shift.id, posId: pos.id
+                });
+                cellConflicts.add(`${dateISO}|${shift.id}|${pos.id}`);
+              } else {
+                seenInShift.set(p.id, pos.name);
+              }
+
+              const prev = lastShiftByPerson[p.id];
+              if (prev && (globalIdx - prev.globalIdx) > 0 && (globalIdx - prev.globalIdx) <= minRest) {
+                conflicts.push({
+                  type: 'conflict',
+                  badge: 'Chưa đủ nghỉ',
+                  text: `${p.name} gác sát ca (${prev.shiftName} → ${shift.name}, ${dayLabel})`,
+                  date: dateISO, shiftId: shift.id, posId: pos.id
+                });
+                cellConflicts.add(`${dateISO}|${shift.id}|${pos.id}`);
+              }
+            });
+          });
+
+          seenInShift.forEach((posName, pid) => {
+            lastShiftByPerson[pid] = { globalIdx, date: dateISO, shiftName: shift.name };
+          });
+        });
+      });
+
+      const allAlerts = [...conflicts, ...warnings];
+      return {
+        totalSlots,
+        filledSlots,
+        missingCount,
+        totalHours,
+        conflicts,
+        warnings,
+        allAlerts,
+        cellConflicts,
+        personStats,
+        dailyStats
+      };
+    }
+
+    /* =========================================================================
+       4. SMART AUTO-SCHEDULER (MONTH / WEEK / FILL EMPTY ONLY)
+       ========================================================================= */
+    function autoAssignRange(dates, onlyFillEmpty = false, notify = true) {
+      if (!dates || dates.length === 0) return;
+      const minRest = Number(state.config.minRestShifts) || 0;
+
+      if (!onlyFillEmpty) {
+        dates.forEach(d => { state.schedule[d] = {}; });
+      }
+
+      const totalCounts = {};
+      const nightCounts = {};
+      const lastGlobalIdx = {};
+      state.personnel.forEach(p => {
+        totalCounts[p.id] = 0;
+        nightCounts[p.id] = 0;
+        lastGlobalIdx[p.id] = -999;
+      });
+
+      // Seed lastGlobalIdx from the day right before dates[0]
+      const prevDate = addDays(dates[0], -1);
+      if (state.schedule[prevDate]) {
+        state.shifts.forEach((sh, shIdx) => {
+          const gIdx = -state.shifts.length + shIdx;
+          state.positions.forEach(pos => {
+            getAssignedIds(prevDate, sh.id, pos.id).forEach(pid => {
+              lastGlobalIdx[pid] = gIdx;
+            });
+          });
+        });
+      }
+
+      // If onlyFillEmpty, pre-count existing assignments in dates
+      if (onlyFillEmpty) {
+        dates.forEach(d => {
+          state.shifts.forEach(sh => {
+            state.positions.forEach(pos => {
+              getAssignedIds(d, sh.id, pos.id).forEach(pid => {
+                if (totalCounts[pid] !== undefined) {
+                  totalCounts[pid]++;
+                  if (sh.isNight) nightCounts[pid]++;
+                }
+              });
+            });
+          });
+        });
+      }
+
+      const activeSoldiers = state.personnel.filter(p => p.active && p.role === 'soldier').sort((a, b) => a.order - b.order);
+      const activeQncns = state.personnel.filter(p => p.active && p.role === 'qncn').sort((a, b) => a.order - b.order);
+
+      dates.forEach((dateISO, dayIdx) => {
+        const dayCounts = {};
+        state.personnel.forEach(p => { dayCounts[p.id] = 0; });
+
+        state.shifts.forEach((shift, shiftIdx) => {
+          const globalIdx = dayIdx * state.shifts.length + shiftIdx;
+          const usedInThisShift = new Set();
+
+          // If onlyFillEmpty, collect already assigned in this shift
+          if (onlyFillEmpty) {
+            state.positions.forEach(pos => {
+              getAssignedIds(dateISO, shift.id, pos.id).forEach(pid => {
+                usedInThisShift.add(pid);
+                lastGlobalIdx[pid] = globalIdx;
+              });
+            });
+          }
+
+          state.positions.forEach(pos => {
+            const { soldierReq, qncnReq } = getRequiredCounts(pos, shiftIdx);
+            const existing = onlyFillEmpty ? [...getAssignedIds(dateISO, shift.id, pos.id)] : [];
+            const existingPeople = existing.map(id => getPersonById(id)).filter(Boolean);
+            const needQncn = Math.max(0, qncnReq - existingPeople.filter(p => p.role === 'qncn').length);
+            const needSoldier = Math.max(0, soldierReq - existingPeople.filter(p => p.role === 'soldier').length);
+
+            const pickCandidates = (pool, count) => {
+              for (let k = 0; k < count; k++) {
+                let eligible = pool.filter(p =>
+                  !usedInThisShift.has(p.id) &&
+                  !isPersonOnLeave(p.id, dateISO) &&
+                  (globalIdx - lastGlobalIdx[p.id]) > minRest
+                );
+                if (eligible.length === 0) break;
+
+                eligible.sort((a, b) => {
+                  // 1. Balance night shifts if night shift
+                  if (shift.isNight && nightCounts[a.id] !== nightCounts[b.id]) {
+                    return nightCounts[a.id] - nightCounts[b.id];
+                  }
+                  // 2. Balance total shifts across the entire period (month/week)
+                  if (totalCounts[a.id] !== totalCounts[b.id]) {
+                    return totalCounts[a.id] - totalCounts[b.id];
+                  }
+                  // 3. Balance shifts within the same day
+                  if (dayCounts[a.id] !== dayCounts[b.id]) {
+                    return dayCounts[a.id] - dayCounts[b.id];
+                  }
+                  // 4. Smooth rotation by order & day
+                  const rotA = (a.order + dayIdx * 3) % (pool.length + 1);
+                  const rotB = (b.order + dayIdx * 3) % (pool.length + 1);
+                  return rotA - rotB;
+                });
+
+                const chosen = eligible[0];
+                existing.push(chosen.id);
+                usedInThisShift.add(chosen.id);
+                totalCounts[chosen.id]++;
+                dayCounts[chosen.id]++;
+                if (shift.isNight) nightCounts[chosen.id]++;
+                lastGlobalIdx[chosen.id] = globalIdx;
+              }
+            };
+
+            if (needQncn > 0) pickCandidates(activeQncns, needQncn);
+            if (needSoldier > 0) pickCandidates(activeSoldiers, needSoldier);
+
+            setAssignedIds(dateISO, shift.id, pos.id, existing);
+          });
+        });
+      });
+
+      saveState();
+      if (notify) {
+        const res = analyzeDates(dates);
+        showToast(`Đã tự động cắt gác (${dates.length} ngày): xếp ${res.filledSlots}/${res.totalSlots} vị trí!`, 'success');
+        renderApp();
+      }
+    }
+
+    function openAutoAssignModal() {
+      const mDates = getCurrentMonthAllDates();
+      const wDates = getCurrentWeekDates();
+      const body = `
+        <div class="space-y-3">
+          <p class="text-xs sm:text-sm text-slate-600">
+            Thuật toán sẽ tự động cân bằng tổng số ca, ca đêm, tôn trọng lịch nghỉ phép, khung ca QNCN và đảm bảo nghỉ tối thiểu <strong>${state.config.minRestShifts} ca</strong> (kể cả xuyên qua nửa đêm).
+          </p>
+          <div class="space-y-2">
+            <button onclick="closeModal(); autoAssignRange(getCurrentMonthAllDates(), false, true);" class="w-full text-left p-3.5 rounded-xl border border-tealMil bg-tealMil-light/60 hover:bg-tealMil-light transition">
+              <div class="text-sm font-bold text-tealMil">Cắt gác Cả tháng ${String(state.selectedMonth).padStart(2, '0')}/${state.selectedYear} (${mDates.length} ngày)</div>
+              <div class="text-xs text-slate-600 mt-0.5">Xếp lại mới và cân bằng đều toàn bộ ${mDates.length} ngày trong tháng.</div>
+            </button>
+            <button onclick="closeModal(); autoAssignRange(getActiveScopeDates(), true, true);" class="w-full text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
+              <div class="text-sm font-bold text-slate-800">Chỉ điền các ô còn trống</div>
+              <div class="text-xs text-slate-500 mt-0.5">Giữ nguyên các ca đã xếp, chỉ tự động điền bổ sung vào vị trí còn thiếu trong phạm vi đang xem.</div>
+            </button>
+            <button onclick="closeModal(); autoAssignRange(getCurrentWeekDates(), false, true);" class="w-full text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
+              <div class="text-sm font-bold text-slate-800">Cắt gác 7 ngày (${formatDDMM(wDates[0])} – ${formatDDMM(wDates[6])})</div>
+              <div class="text-xs text-slate-500 mt-0.5">Chỉ xếp lại lịch trong chu kỳ 7 ngày hiện tại.</div>
+            </button>
+          </div>
+        </div>
+      `;
+      openModal('Tự động cắt gác thông minh', body, 'max-w-md');
+    }
+
+    /* =========================================================================
+       5. PERIOD NAVIGATION & RENDERING ENGINE
+       ========================================================================= */
+    function navigatePeriod(dir) {
+      if (ui.viewMode === 'month') {
+        let m = state.selectedMonth + dir;
+        let y = state.selectedYear;
+        if (m < 1) { m = 12; y--; }
+        if (m > 12) { m = 1; y++; }
+        state.selectedMonth = m;
+        state.selectedYear = y;
+        ui.monthWeekFilter = 'all';
+      } else if (ui.viewMode === 'week') {
+        state.weekStartDate = addDays(state.weekStartDate, dir * 7);
+      } else {
+        state.selectedDayDate = addDays(state.selectedDayDate, dir);
+      }
+      saveState();
+      renderApp();
+    }
+
+    function jumpToToday() {
+      const now = new Date();
+      const today = formatDateISO(now);
+      state.selectedYear = now.getFullYear();
+      state.selectedMonth = now.getMonth() + 1;
+      state.weekStartDate = today;
+      state.selectedDayDate = today;
+      ui.monthWeekFilter = 'all';
+      saveState();
+      renderApp();
+    }
+
+    function openPeriodPickerModal() {
+      const ymVal = `${state.selectedYear}-${String(state.selectedMonth).padStart(2, '0')}`;
+      const body = `
+        <form id="period-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Tháng / Năm (cho chế độ Cả tháng)</label>
+            <input type="month" name="ym" value="${ymVal}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn Ngày bắt đầu (cho chế độ Cả tuần / Theo ngày)</label>
+            <input type="date" name="dt" value="${ui.viewMode === 'day' ? state.selectedDayDate : state.weekStartDate}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Áp dụng</button>
+          </div>
+        </form>
+      `;
+      openModal('Chọn thời gian hiển thị', body, 'max-w-sm');
+      document.getElementById('period-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const ym = fd.get('ym');
+        const dt = fd.get('dt');
+        if (ym) {
+          const [y, m] = ym.split('-').map(Number);
+          state.selectedYear = y;
+          state.selectedMonth = m;
+        }
+        if (dt) {
+          state.weekStartDate = dt;
+          state.selectedDayDate = dt;
+        }
+        saveState();
+        closeModal();
+        renderApp();
+      };
+    }
+
+    function renderApp() {
+      const activeDates = getActiveScopeDates();
+      const analysis = analyzeDates(activeDates);
+
+      // Header Unit & Date Range
+      document.getElementById('header-unit-name').textContent = state.unitName;
+      let periodLabel = '';
+      let rangeStr = '';
+      if (ui.viewMode === 'month') {
+        const days = getDaysInMonth(state.selectedYear, state.selectedMonth);
+        periodLabel = 'CẢ THÁNG';
+        rangeStr = `Tháng ${String(state.selectedMonth).padStart(2, '0')}/${state.selectedYear} (${days} ngày)`;
+      } else if (ui.viewMode === 'week') {
+        const wDates = getCurrentWeekDates();
+        const d0 = parseDateISO(wDates[0]);
+        const d6 = parseDateISO(wDates[6]);
+        periodLabel = '7 NGÀY';
+        rangeStr = `${DAY_NAMES_SHORT[d0.getDay()]} ${formatDDMM(wDates[0])} – ${DAY_NAMES_SHORT[d6.getDay()]} ${formatDDMMYYYY(wDates[6])}`;
+      } else {
+        const dt = parseDateISO(state.selectedDayDate);
+        periodLabel = 'THEO NGÀY';
+        rangeStr = `${DAY_NAMES_FULL[dt.getDay()]}, ${formatDDMMYYYY(state.selectedDayDate)}`;
+      }
+      document.getElementById('header-period-label').textContent = periodLabel;
+      document.getElementById('header-date-range').textContent = rangeStr;
+
+      // Print Header
+      document.getElementById('print-unit-name').textContent = state.unitName;
+      document.getElementById('print-date-range').textContent = `${periodLabel}: ${rangeStr}`;
+      document.getElementById('print-now').textContent = new Date().toLocaleString('vi-VN');
+
+      // Warning badge on Tab 1
+      const badge = document.getElementById('tab-warning-badge');
+      if (analysis.allAlerts.length > 0) {
+        badge.textContent = analysis.allAlerts.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      // Active tab styling
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === ui.activeTab;
+        if (isActive) {
+          btn.classList.add('border-tealMil', 'text-tealMil', 'font-semibold');
+          btn.classList.remove('border-transparent', 'text-slate-500', 'hover:text-slate-800');
+        } else {
+          btn.classList.remove('border-tealMil', 'text-tealMil', 'font-semibold');
+          btn.classList.add('border-transparent', 'text-slate-500', 'hover:text-slate-800');
+        }
+      });
+
+      // Sample banner
+      const banner = document.getElementById('sample-banner');
+      if (state.showBanner) banner.classList.remove('hidden');
+      else banner.classList.add('hidden');
+
+      // Render active tab
+      const container = document.getElementById('tab-content');
+      if (ui.activeTab === 'schedule') container.innerHTML = renderScheduleTab(analysis);
+      else if (ui.activeTab === 'personnel') container.innerHTML = renderPersonnelTab(analysis);
+      else if (ui.activeTab === 'leaves') container.innerHTML = renderLeavesTab();
+      else if (ui.activeTab === 'stats') container.innerHTML = renderStatsTab();
+      else if (ui.activeTab === 'history') container.innerHTML = renderHistoryTab();
+      else if (ui.activeTab === 'config') container.innerHTML = renderConfigTab();
+    }
+
+    function switchTab(tab) {
+      ui.activeTab = tab;
+      ui.swapMode = false;
+      ui.swapSource = null;
+      renderApp();
+    }
+
+    function dismissBanner() {
+      state.showBanner = false;
+      saveState();
+      renderApp();
+    }
+
+    /* -------------------- TAB 1: BẢNG GÁC -------------------- */
+    function renderScheduleTab(analysis) {
+      const todayISO = getTodayISO();
+      const q = (ui.searchSchedule || '').trim().toLowerCase();
+      const displayDates = getDisplayDatesForTable();
+      const daysInMonth = getDaysInMonth(state.selectedYear, state.selectedMonth);
+
+      // Search match summary (total shifts + night shifts of matched person(s))
+      let searchSummaryHtml = '';
+      if (q) {
+        const matched = state.personnel.filter(p =>
+          p.name.toLowerCase().includes(q) ||
+          (p.rank || '').toLowerCase().includes(q) ||
+          (p.squad || '').toLowerCase().includes(q)
+        );
+        if (matched.length === 1) {
+          const st = analysis.personStats[matched[0].id] || { total: 0, night: 0, hours: 0 };
+          searchSummaryHtml = `<span class="px-2.5 py-1 rounded-full bg-tealMil-light text-tealMil border border-tealMil-border text-xs font-semibold">${escapeHtml(matched[0].name)}: ${st.total} ca (${st.night} đêm · ${st.hours}h)</span>`;
+        } else if (matched.length > 1) {
+          searchSummaryHtml = `<span class="px-2.5 py-1 rounded-full bg-tealMil-light text-tealMil border border-tealMil-border text-xs font-semibold">Khớp ${matched.length} quân nhân</span>`;
+        } else {
+          searchSummaryHtml = `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs">Không tìm thấy</span>`;
+        }
+      }
+
+      // Toolbar
+      const toolbarHtml = `
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 mb-3 no-print">
+          <!-- View Mode Switch -->
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-0.5 self-start shadow-2xs">
+            <button onclick="setViewMode('month')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.viewMode === 'month' ? 'bg-tealMil text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">Cả tháng</button>
+            <button onclick="setViewMode('week')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.viewMode === 'week' ? 'bg-tealMil text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">Cả tuần</button>
+            <button onclick="setViewMode('day')" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.viewMode === 'day' ? 'bg-tealMil text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">Theo ngày</button>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button onclick="toggleOrderNumbers()" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${state.showOrderNumbers ? 'bg-tealMil-light border-tealMil text-tealMil font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+              ${state.showOrderNumbers ? '✓ ' : ''}Hiện số thứ tự
+            </button>
+            <button onclick="openExcelImportModal()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition">Nhập Excel</button>
+            <button onclick="exportScheduleExcel()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition">Xuất Excel</button>
+            <button onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition">In A4</button>
+            <button onclick="toggleSwapMode()" class="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition ${ui.swapMode ? 'bg-red-50 border-red-400 text-red-700 font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+              ${ui.swapMode ? '✕ Thoát đổi gác' : 'Đổi gác'}
+            </button>
+            <button onclick="openCopyScheduleModal()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition">Sao chép</button>
+            <button onclick="confirmClearSchedule()" class="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium transition">Xoá bảng</button>
+            <button onclick="openAutoAssignModal()" class="px-3.5 py-1.5 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold shadow-sm active:scale-[0.98] transition">Tự động cắt gác</button>
+          </div>
+        </div>
+
+        <!-- Month Week Filter Bar (when in 'month' mode) -->
+        ${ui.viewMode === 'month' ? `
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2 no-print">
+            ${[
+              ['all', `Cả tháng (${daysInMonth} ngày)`],
+              ['w1', 'Tuần 1 (1–7)'],
+              ['w2', 'Tuần 2 (8–14)'],
+              ['w3', 'Tuần 3 (15–21)'],
+              ['w4', 'Tuần 4 (22–28)'],
+              ...(daysInMonth > 28 ? [['w5', `Tuần 5 (29–${daysInMonth})`]] : [])
+            ].map(([key, label]) => `
+              <button onclick="ui.monthWeekFilter='${key}'; renderApp();" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${ui.monthWeekFilter === key ? 'bg-tealMil text-white border-tealMil shadow-2xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${label}</button>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${ui.swapMode ? `
+          <div class="mb-3 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs sm:text-sm flex items-center justify-between gap-2 no-print">
+            <div>
+              <strong>Chế độ Đổi gác:</strong> ${ui.swapSource ? `Đã chọn <strong>${escapeHtml(getPersonById(ui.swapSource.personId)?.name || '')}</strong>. Bấm vào tên người thứ hai để hoán đổi ca.` : 'Bấm trực tiếp vào thẻ tên người thứ nhất trong bảng để chọn.'}
+            </div>
+            <button onclick="toggleSwapMode()" class="px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-800 text-xs font-semibold shrink-0">Huỷ</button>
+          </div>
+        ` : ''}
+
+        <!-- Search & Status Pills -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 mb-3 no-print">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-72">
+              <input type="text" value="${escapeHtml(ui.searchSchedule)}" oninput="onSearchSchedule(this.value)" placeholder="Tìm người trong bảng gác (tên, cấp bậc, tổ)" class="w-full pl-8 pr-7 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-tealMil focus:ring-2 focus:ring-tealMil/15 transition" />
+              <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              ${ui.searchSchedule ? `<button onclick="onSearchSchedule('')" class="absolute right-2 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold px-1">✕</button>` : ''}
+            </div>
+            ${searchSummaryHtml}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-full font-medium ${analysis.filledSlots === analysis.totalSlots ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+              Đã xếp <strong>${analysis.filledSlots}/${analysis.totalSlots}</strong> vị trí
+            </span>
+            <span class="px-2.5 py-1 rounded-full font-medium ${analysis.missingCount === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}">
+              ${analysis.missingCount === 0 ? 'Đủ quân số' : `Thiếu <strong>${analysis.missingCount}</strong> người`}
+            </span>
+            <span class="px-2.5 py-1 rounded-full font-medium ${analysis.conflicts.length === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}">
+              ${analysis.conflicts.length === 0 ? 'Không xung đột' : `<strong>${analysis.conflicts.length}</strong> xung đột`}
+            </span>
+          </div>
+        </div>
+      `;
+
+      // Table HTML
+      let tableRows = '';
+      state.shifts.forEach((shift, shiftIdx) => {
+        const theme = SHIFT_COLORS[shift.color] || SHIFT_COLORS.amber;
+        tableRows += `
+          <tr>
+            <td colspan="${displayDates.length + 1}" class="${theme.bar} px-3 py-1.5 text-xs font-bold border-y border-slate-200/80">
+              <div class="sticky left-3 inline-flex items-center gap-2">
+                <span>${escapeHtml(shift.name)}</span>
+                <span class="font-medium opacity-80">${shift.start}–${shift.end}</span>
+                ${shift.isNight ? `<span class="px-1.5 py-0.5 rounded bg-nightIndigo/15 text-nightIndigo text-[10px] font-semibold">Ca đêm</span>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+
+        state.positions.forEach(pos => {
+          const { soldierReq, qncnReq, total } = getRequiredCounts(pos, shiftIdx);
+          const reqLabelParts = [];
+          if (soldierReq > 0) reqLabelParts.push(`${soldierReq} chiến sĩ`);
+          if (qncnReq > 0) reqLabelParts.push(`${qncnReq} QNCN`);
+          const reqLabel = reqLabelParts.length ? `${reqLabelParts.join(' + ')} / ca` : 'Không yêu cầu';
+
+          tableRows += `<tr class="border-b border-slate-100 hover:bg-slate-50/40 transition">`;
+          tableRows += `
+            <td class="sticky-col px-3 py-2 align-top border-r border-slate-200/70 min-w-[125px] sm:min-w-[145px]">
+              <div class="text-xs sm:text-[13px] font-semibold text-slate-800">${escapeHtml(pos.name)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5 leading-tight">${reqLabel}</div>
+            </td>
+          `;
+
+          displayDates.forEach(dateISO => {
+            const assignedIds = getAssignedIds(dateISO, shift.id, pos.id);
+            const assignedPeople = assignedIds.map(id => getPersonById(id)).filter(Boolean);
+            const curSoldiers = assignedPeople.filter(p => p.role === 'soldier').length;
+            const curQncn = assignedPeople.filter(p => p.role === 'qncn').length;
+            const missingS = Math.max(0, soldierReq - curSoldiers);
+            const missingQ = Math.max(0, qncnReq - curQncn);
+            const isMissing = missingS > 0 || missingQ > 0;
+            const hasConflict = analysis.cellConflicts.has(`${dateISO}|${shift.id}|${pos.id}`);
+            const dt = parseDateISO(dateISO);
+            const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+
+            const cellBg = hasConflict
+              ? 'bg-red-50/75'
+              : (isMissing ? 'bg-amber-50/75' : (isWeekend ? 'bg-slate-50/50' : 'bg-white'));
+
+            const pillsHtml = assignedPeople.map(p => {
+              const matchesSearch = q && (
+                p.name.toLowerCase().includes(q) ||
+                (p.rank || '').toLowerCase().includes(q) ||
+                (p.squad || '').toLowerCase().includes(q)
+              );
+              const searchClass = q ? (matchesSearch ? 'pill-highlight' : 'pill-dim') : '';
+              const isSwapSel = ui.swapMode && ui.swapSource &&
+                ui.swapSource.date === dateISO &&
+                ui.swapSource.shiftId === shift.id &&
+                ui.swapSource.posId === pos.id &&
+                ui.swapSource.personId === p.id;
+
+              const orderPrefix = state.showOrderNumbers ? `<span class="opacity-65 mr-0.5">${p.order}.</span>` : '';
+              const qncnTag = p.role === 'qncn' ? `<span class="ml-1 text-[9px] font-bold uppercase opacity-80">QNCN</span>` : '';
+
+              return `
+                <span
+                  onclick="event.stopPropagation(); handlePillClick('${dateISO}', '${shift.id}', '${pos.id}', '${p.id}')"
+                  class="inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium cursor-pointer transition ${theme.pill} ${searchClass} ${isSwapSel ? 'swap-selected' : ''}"
+                  title="${escapeHtml(p.name)} (${escapeHtml(p.rank)} · ${escapeHtml(p.squad)})"
+                >
+                  ${orderPrefix}${escapeHtml(getShortName(p.name))}${qncnTag}
+                </span>
+              `;
+            }).join('');
+
+            const missingBadges = `
+              ${missingQ > 0 ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full border border-dashed border-amber-500 bg-white/85 text-amber-700 text-[10px] font-semibold">+ QNCN</span>` : ''}
+              ${missingS > 0 ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full border border-dashed border-amber-500 bg-white/85 text-amber-700 text-[10px] font-semibold">+ Chiến sĩ</span>` : ''}
+            `;
+
+            const countText = `${assignedPeople.length}/${total}`;
+            const countColor = hasConflict ? 'text-red-600 font-bold' : (isMissing ? 'text-amber-700 font-bold' : 'text-slate-400');
+
+            tableRows += `
+              <td onclick="openAssignModal('${dateISO}', '${shift.id}', '${pos.id}')" class="px-2 py-2 align-top border-r border-slate-100 cursor-pointer hover:brightness-[0.98] transition min-w-[132px] ${cellBg}">
+                <div class="flex items-start justify-between gap-1">
+                  <div class="flex flex-wrap gap-1 flex-1">
+                    ${pillsHtml}
+                    ${missingBadges}
+                  </div>
+                  <span class="text-[10px] shrink-0 mt-0.5 ${countColor}">${countText}</span>
+                </div>
+              </td>
+            `;
+          });
+
+          tableRows += `</tr>`;
+        });
+      });
+
+      const tableHtml = `
+        <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="table-scroll-wrap">
+            <table class="w-full border-collapse text-left">
+              <thead>
+                <tr class="border-b border-slate-200">
+                  <th class="sticky-corner px-3 py-2.5 text-xs font-semibold text-slate-500 border-r border-slate-200/80">Ca · vị trí</th>
+                  ${displayDates.map(d => {
+                    const dt = parseDateISO(d);
+                    const isToday = d === todayISO;
+                    const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+                    return `
+                      <th class="sticky-top-th px-2.5 py-2.5 text-xs font-semibold border-r border-slate-100 ${isToday ? 'bg-tealMil-light text-tealMil' : (isWeekend ? 'bg-rose-50/70 text-slate-700' : 'bg-slate-50 text-slate-700')}">
+                        <div class="flex items-center gap-1 whitespace-nowrap">
+                          <span class="${isWeekend && !isToday ? 'text-rose-600 font-bold' : ''}">${DAY_NAMES_SHORT[dt.getDay()]}</span>
+                          <span>${formatDDMM(d)}</span>
+                        </div>
+                        ${isToday ? `<div class="text-[10px] font-bold text-tealMil">Hôm nay</div>` : ''}
+                      </th>
+                    `;
+                  }).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${tableRows}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      // Warnings Block
+      const warningsHtml = analysis.allAlerts.length > 0 ? `
+        <div class="mt-4 bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden no-print">
+          <button onclick="toggleWarnings()" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition">
+            <div class="flex items-center gap-2 text-sm font-bold text-slate-800">
+              <span>${ui.warningsExpanded ? '▼' : '▶'}</span>
+              <span>Cảnh báo (${analysis.allAlerts.length})</span>
+            </div>
+            <span class="text-xs text-slate-400">${ui.warningsExpanded ? 'Thu gọn' : 'Mở rộng'}</span>
+          </button>
+          ${ui.warningsExpanded ? `
+            <div class="divide-y divide-slate-100 border-t border-slate-100 max-h-[360px] overflow-y-auto">
+              ${analysis.allAlerts.slice(0, 120).map(a => `
+                <div class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70">
+                  <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${a.type === 'conflict' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">${escapeHtml(a.badge)}</span>
+                    <span class="text-slate-700">${escapeHtml(a.text)}</span>
+                  </div>
+                  <button onclick="openAssignModal('${a.date}', '${a.shiftId}', '${a.posId}')" class="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:border-tealMil hover:text-tealMil text-xs font-semibold text-slate-700 transition shrink-0">Xếp</button>
+                </div>
+              `).join('')}
+              ${analysis.allAlerts.length > 120 ? `<div class="px-4 py-2 text-center text-xs text-slate-400">... và ${analysis.allAlerts.length - 120} cảnh báo khác. Hãy bấm Tự động cắt gác để điền nhanh.</div>` : ''}
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      return toolbarHtml + tableHtml + warningsHtml;
+    }
+
+    /* -------------------- TAB 2: QUÂN SỐ -------------------- */
+    function renderPersonnelTab(analysis) {
+      const q = (ui.searchPersonnel || '').trim().toLowerCase();
+      const filterFn = p => !q || p.name.toLowerCase().includes(q) || (p.rank || '').toLowerCase().includes(q) || (p.squad || '').toLowerCase().includes(q);
+
+      const soldiers = state.personnel.filter(p => p.role === 'soldier' && filterFn(p)).sort((a, b) => a.order - b.order);
+      const qncns = state.personnel.filter(p => p.role === 'qncn' && filterFn(p)).sort((a, b) => a.order - b.order);
+
+      const totalAll = state.personnel.length;
+      const totalS = state.personnel.filter(p => p.role === 'soldier').length;
+      const totalQ = state.personnel.filter(p => p.role === 'qncn').length;
+      const totalActive = state.personnel.filter(p => p.active).length;
+
+      const scopeUnit = ui.viewMode === 'month' ? 'tháng' : (ui.viewMode === 'week' ? '7 ngày' : 'ngày');
+
+      const renderGroup = (title, subtitle, list, role) => `
+        <div class="mb-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-800">${title} <span class="text-slate-400 font-medium text-xs">${list.length} người</span></h3>
+              ${subtitle ? `<p class="text-xs text-slate-500 mt-0.5">${subtitle}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <span class="text-slate-400 mr-1">Sắp xếp:</span>
+              <button onclick="sortPersonnel('${role}', 'name')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">Theo tên</button>
+              <button onclick="sortPersonnel('${role}', 'rank')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">Theo cấp bậc</button>
+              <button onclick="sortPersonnel('${role}', 'squad')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">Theo tổ</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-2xs overflow-hidden">
+            ${list.length === 0 ? `<div class="p-6 text-center text-xs sm:text-sm text-slate-400">Chưa có quân nhân nào trong nhóm này.</div>` : list.map((p, idx) => {
+              const st = analysis.personStats[p.id] || { total: 0 };
+              const checked = ui.selectedPersonIds.has(p.id);
+              return `
+                <div
+                  draggable="${!ui.bulkSelectMode}"
+                  ondragstart="onDragStartPerson(event, '${p.id}')"
+                  ondragover="onDragOverPerson(event)"
+                  ondragleave="onDragLeavePerson(event)"
+                  ondrop="onDropPerson(event, '${p.id}', '${role}')"
+                  class="px-3 sm:px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${ui.bulkSelectMode ? `
+                      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectPerson('${p.id}')" class="w-4 h-4 accent-tealMil rounded cursor-pointer shrink-0" />
+                    ` : `
+                      <span class="text-slate-300 cursor-grab active:cursor-grabbing select-none text-base leading-none shrink-0" title="Kéo để đổi thứ tự">⋮⋮</span>
+                    `}
+                    <span class="text-xs font-semibold text-slate-400 w-5 text-center shrink-0">${idx + 1}</span>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(p.name)}</div>
+                      <div class="text-xs text-slate-500 truncate">${escapeHtml(p.rank || 'Chưa rõ')} · ${escapeHtml(p.squad || 'Chưa phân tổ')}</div>
+                      <div class="mt-1">
+                        ${p.active
+                          ? `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${st.total} ca / ${scopeUnit}</span>`
+                          : `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Tạm miễn gác</span>`
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <button onclick="movePerson('${p.id}', '${role}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-30 text-xs font-bold text-slate-600" title="Lên">↑</button>
+                    <button onclick="movePerson('${p.id}', '${role}', 1)" ${idx === list.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-30 text-xs font-bold text-slate-600" title="Xuống">↓</button>
+                    <button onclick="openPersonModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Sửa</button>
+                    <button onclick="confirmDeletePerson('${p.id}')" class="px-2.5 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-600">Xoá</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1.5">Kéo chấm bên trái hoặc bấm mũi tên để đổi thứ tự. Thứ tự này dùng khi tự động cắt gác.</p>
+        </div>
+      `;
+
+      const qncnStart = state.shifts[state.config.qncnStartShiftIdx];
+      const qncnEnd = state.shifts[state.config.qncnEndShiftIdx];
+      const qncnSub = `QNCN gác từ ${qncnStart ? `${qncnStart.name} (${qncnStart.start})` : 'Ca 1'} đến ${qncnEnd ? `${qncnEnd.name} (${qncnEnd.end})` : 'Ca 8'}. <button onclick="switchTab('config')" class="text-tealMil font-semibold hover:underline">Đổi ở tab Cấu hình</button>.`;
+
+      return `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5 mb-3">
+          <div class="relative w-full md:max-w-xs">
+            <input type="text" value="${escapeHtml(ui.searchPersonnel)}" oninput="ui.searchPersonnel=this.value; renderApp();" placeholder="Tìm theo tên, cấp bậc, tổ" class="w-full pl-8 pr-3 py-2 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-tealMil" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="downloadExcelTemplate()" class="px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700">Tải file mẫu Excel</button>
+            <button onclick="openExcelImportModal()" class="px-3 py-2 rounded-lg bg-white border border-tealMil text-tealMil hover:bg-tealMil-light text-xs sm:text-sm font-semibold">Nhập từ Excel</button>
+            <button onclick="toggleBulkSelect()" class="px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium ${ui.bulkSelectMode ? 'bg-slate-800 text-white border-slate-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+              ${ui.bulkSelectMode ? 'Xong' : 'Chọn nhiều'}
+            </button>
+            <button onclick="openPersonModal(null)" class="px-3.5 py-2 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold shadow-sm">Thêm người</button>
+          </div>
+        </div>
+
+        ${ui.bulkSelectMode ? `
+          <div class="mb-3 px-3.5 py-2.5 rounded-xl bg-slate-800 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>Đã chọn <strong>${ui.selectedPersonIds.size}</strong> người</span>
+            <div class="flex items-center gap-2">
+              <button onclick="bulkToggleActive(true)" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold">Kích hoạt gác</button>
+              <button onclick="bulkToggleActive(false)" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 font-semibold">Tạm miễn gác</button>
+              <button onclick="bulkDeleteSelected()" class="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 font-semibold">Xoá đã chọn</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <p class="text-xs text-slate-500 mb-4">${totalAll} người (${totalS} chiến sĩ, ${totalQ} QNCN). ${totalActive} người đang tham gia cắt gác.</p>
+
+        ${renderGroup('Chiến sĩ', '', soldiers, 'soldier')}
+        ${renderGroup('Quân nhân chuyên nghiệp (QNCN)', qncnSub, qncns, 'qncn')}
+      `;
+    }
+
+    /* -------------------- TAB 3: NGHỈ PHÉP -------------------- */
+    function renderLeavesTab() {
+      const today = getTodayISO();
+      const sorted = [...state.leaves].sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+          <p class="text-xs sm:text-sm text-slate-600">Người nghỉ phép sẽ không được xếp vào bảng gác trong những ngày này.</p>
+          <button onclick="openLeaveModal(null)" class="px-4 py-2 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold shadow-sm self-start sm:self-auto">Thêm nghỉ phép</button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-2xs overflow-hidden">
+          ${sorted.length === 0 ? `
+            <div class="p-8 text-center text-sm text-slate-400">Chưa có danh sách nghỉ phép nào.</div>
+          ` : sorted.map(lv => {
+            const p = getPersonById(lv.personId);
+            let statusBadge = '';
+            if (today >= lv.startDate && today <= lv.endDate) {
+              statusBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Đang nghỉ</span>';
+            } else if (today < lv.startDate) {
+              statusBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">Sắp tới</span>';
+            } else {
+              statusBadge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">Đã qua</span>';
+            }
+
+            return `
+              <div class="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-slate-800">${escapeHtml(p ? p.name : 'Quân nhân đã xoá')}</span>
+                    ${statusBadge}
+                  </div>
+                  <div class="text-xs text-slate-500 mt-1">
+                    ${formatDDMM(lv.startDate)} – ${formatDDMMYYYY(lv.endDate)} · ${escapeHtml(lv.reason || 'Nghỉ phép')}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="openLeaveModal('${lv.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Sửa</button>
+                  <button onclick="deleteLeave('${lv.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-600">Xoá</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* -------------------- TAB 4: THỐNG KÊ -------------------- */
+    function renderStatsTab() {
+      const statsDates = ui.statsScope === 'month' ? getCurrentMonthAllDates() : getCurrentWeekDates();
+      const analysis = analyzeDates(statsDates);
+
+      const activePeople = state.personnel.filter(p => p.active);
+      const counts = activePeople.map(p => (analysis.personStats[p.id] || { total: 0 }).total);
+      const avg = counts.length ? (counts.reduce((a, b) => a + b, 0) / counts.length).toFixed(1) : '0';
+      const minC = counts.length ? Math.min(...counts) : 0;
+      const maxC = counts.length ? Math.max(...counts) : 0;
+
+      const filteredPeople = state.personnel.filter(p => {
+        if (ui.statsFilter === 'soldier') return p.role === 'soldier';
+        if (ui.statsFilter === 'qncn') return p.role === 'qncn';
+        return true;
+      }).sort((a, b) => (analysis.personStats[b.id]?.total || 0) - (analysis.personStats[a.id]?.total || 0));
+
+      const maxPersonShifts = Math.max(1, ...filteredPeople.map(p => analysis.personStats[p.id]?.total || 0));
+
+      return `
+        <!-- Scope Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div class="inline-flex rounded-xl bg-white border border-slate-200 p-0.5 shadow-2xs">
+            <button onclick="ui.statsScope='month'; renderApp();" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.statsScope === 'month' ? 'bg-tealMil text-white' : 'text-slate-600 hover:text-slate-900'}">
+              Cả tháng ${String(state.selectedMonth).padStart(2, '0')}/${state.selectedYear}
+            </button>
+            <button onclick="ui.statsScope='week'; renderApp();" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${ui.statsScope === 'week' ? 'bg-tealMil text-white' : 'text-slate-600 hover:text-slate-900'}">
+              7 ngày (${formatDDMM(state.weekStartDate)} – ${formatDDMM(addDays(state.weekStartDate, 6))})
+            </button>
+          </div>
+          <button onclick="exportScheduleExcel()" class="px-3 py-1.5 rounded-lg bg-white border border-tealMil text-tealMil hover:bg-tealMil-light text-xs font-semibold">Xuất Excel thống kê</button>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="text-xs text-slate-500 font-medium">Vị trí đã xếp</div>
+            <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">${analysis.filledSlots}/${analysis.totalSlots}</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="text-xs text-slate-500 font-medium">Trung bình mỗi người</div>
+            <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">${avg} ca</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="text-xs text-slate-500 font-medium">Chênh lệch ít – nhiều</div>
+            <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">${minC} – ${maxC} ca</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="text-xs text-slate-500 font-medium">Tổng giờ gác</div>
+            <div class="text-xl sm:text-2xl font-bold text-tealMil mt-1">${analysis.totalHours}h</div>
+          </div>
+        </div>
+
+        <!-- Daily Coverage -->
+        <div class="mb-6">
+          <h3 class="text-sm font-bold text-slate-800 mb-2.5">Mức độ phủ theo ngày (${statsDates.length} ngày)</h3>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-2.5 max-h-[360px] overflow-y-auto">
+            ${analysis.dailyStats.map(ds => {
+              const dt = parseDateISO(ds.date);
+              const pct = ds.total ? Math.round((ds.filled / ds.total) * 100) : 0;
+              return `
+                <div class="flex items-center gap-3 text-xs">
+                  <div class="w-28 sm:w-32 font-medium text-slate-700 shrink-0">${DAY_NAMES_SHORT[dt.getDay()]} ${formatDDMM(ds.date)}</div>
+                  <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all ${pct === 100 ? 'bg-tealMil' : 'bg-amber-600'}" style="width: ${pct}%"></div>
+                  </div>
+                  <div class="w-24 text-right text-slate-500 font-medium shrink-0">${ds.filled}/${ds.total} · ${pct}%</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- Workload per person -->
+        <div>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800">Khối lượng gác từng người</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Kiểm tra mức độ công bằng giữa các quân nhân, đặc biệt là ca đêm (22:00–06:00).</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-tealMil inline-block"></span> Ca ngày</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-nightIndigo inline-block"></span> Ca đêm</span>
+              </div>
+              <div class="inline-flex rounded-lg bg-white border border-slate-200 p-0.5 text-xs">
+                <button onclick="ui.statsFilter='all'; renderApp();" class="px-2.5 py-1 rounded ${ui.statsFilter==='all' ? 'bg-tealMil text-white font-semibold' : 'text-slate-600'}">Tất cả</button>
+                <button onclick="ui.statsFilter='soldier'; renderApp();" class="px-2.5 py-1 rounded ${ui.statsFilter==='soldier' ? 'bg-tealMil text-white font-semibold' : 'text-slate-600'}">Chiến sĩ</button>
+                <button onclick="ui.statsFilter='qncn'; renderApp();" class="px-2.5 py-1 rounded ${ui.statsFilter==='qncn' ? 'bg-tealMil text-white font-semibold' : 'text-slate-600'}">QNCN</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+            ${filteredPeople.map(p => {
+              const st = analysis.personStats[p.id] || { total: 0, day: 0, night: 0, hours: 0 };
+              const dayPct = (st.day / maxPersonShifts) * 100;
+              const nightPct = (st.night / maxPersonShifts) * 100;
+              return `
+                <div class="flex items-center gap-3 text-xs">
+                  <div class="w-32 sm:w-40 font-medium text-slate-800 truncate shrink-0" title="${escapeHtml(p.name)}">
+                    ${escapeHtml(p.name)} ${p.role === 'qncn' ? '<span class="text-[10px] text-tealMil font-bold">(QNCN)</span>' : ''}
+                  </div>
+                  <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden flex">
+                    <div class="h-full bg-tealMil transition-all" style="width: ${dayPct}%" title="Ca ngày: ${st.day}"></div>
+                    <div class="h-full bg-nightIndigo transition-all" style="width: ${nightPct}%" title="Ca đêm: ${st.night}"></div>
+                  </div>
+                  <div class="w-36 sm:w-40 text-right text-slate-500 font-medium shrink-0">${st.total} ca · ${st.night} đêm · ${st.hours}h</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /* -------------------- TAB 5: LỊCH SỬ -------------------- */
+    function renderHistoryTab() {
+      return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+          <p class="text-xs sm:text-sm text-slate-600">Bảng gác của ngày đã qua tự lưu vào đây khi sang ngày mới (tối đa 400 bản ghi).</p>
+          <button onclick="saveHistorySnapshotNow()" class="px-4 py-2 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold shadow-sm self-start sm:self-auto">
+            Chốt sổ lưu lịch sử
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-2xs overflow-hidden">
+          ${state.history.length === 0 ? `
+            <div class="p-10 text-center text-xs sm:text-sm text-slate-400">
+              Chưa có lịch sử. Khi sang ngày mới, bảng gác ngày hôm trước sẽ tự lưu vào đây — hoặc bấm <strong>Chốt sổ lưu lịch sử</strong> để lưu ngay.
+            </div>
+          ` : state.history.map(h => `
+            <div class="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70">
+              <div>
+                <div class="text-sm font-bold text-slate-800">${escapeHtml(h.label || `Bảng gác ngày ${formatDDMMYYYY(h.date)}`)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(h.unitName)} · Lưu lúc ${new Date(h.savedAt).toLocaleString('vi-VN')}</div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openHistoryDetailModal('${h.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">Xem chi tiết</button>
+                <button onclick="exportHistoryExcel('${h.id}')" class="px-3 py-1.5 rounded-lg border border-tealMil text-tealMil hover:bg-tealMil-light text-xs font-semibold">Xuất Excel</button>
+                <button onclick="deleteHistory('${h.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-600">Xoá</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    /* -------------------- TAB 6: CẤU HÌNH -------------------- */
+    function renderConfigTab() {
+      return `
+        <div class="space-y-6">
+          <!-- General Rules -->
+          <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs">
+            <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-3">Thông tin chung &amp; Quy tắc tự động cắt gác</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Tên đơn vị</label>
+                <input type="text" value="${escapeHtml(state.unitName)}" onchange="state.unitName=this.value.trim()||'Đơn vị'; saveState(); renderApp();" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-tealMil" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Khung ca QNCN gác</label>
+                <div class="flex items-center gap-1.5">
+                  <select onchange="state.config.qncnStartShiftIdx=Number(this.value); saveState(); renderApp();" class="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs bg-white">
+                    ${state.shifts.map((s, idx) => `<option value="${idx}" ${idx === state.config.qncnStartShiftIdx ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                  </select>
+                  <span class="text-xs text-slate-400">đến</span>
+                  <select onchange="state.config.qncnEndShiftIdx=Number(this.value); saveState(); renderApp();" class="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs bg-white">
+                    ${state.shifts.map((s, idx) => `<option value="${idx}" ${idx === state.config.qncnEndShiftIdx ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Số ca nghỉ tối thiểu giữa 2 lần gác</label>
+                <select onchange="state.config.minRestShifts=Number(this.value); saveState(); renderApp();" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+                  <option value="0" ${state.config.minRestShifts === 0 ? 'selected' : ''}>0 ca (cho phép gác liên tiếp)</option>
+                  <option value="1" ${state.config.minRestShifts === 1 ? 'selected' : ''}>1 ca (nghỉ ít nhất 1 ca)</option>
+                  <option value="2" ${state.config.minRestShifts === 2 ? 'selected' : ''}>2 ca (nghỉ ít nhất 2 ca — khuyên dùng)</option>
+                  <option value="3" ${state.config.minRestShifts === 3 ? 'selected' : ''}>3 ca (nghỉ ít nhất 3 ca)</option>
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <!-- Guard Positions -->
+          <section>
+            <div class="mb-2">
+              <h3 class="text-sm sm:text-base font-bold text-slate-800">Vị trí gác</h3>
+              <p class="text-xs text-slate-500">Mỗi vị trí có số người cần trong một ca.</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-2xs overflow-hidden mb-2.5">
+              ${state.positions.map(pos => `
+                <div class="px-4 py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="text-sm font-bold text-slate-800">${escapeHtml(pos.name)}</div>
+                    <div class="text-xs text-slate-500">${pos.soldierCount} chiến sĩ${pos.qncnCount > 0 ? ` + ${pos.qncnCount} QNCN` : ''} / ca</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="openPositionModal('${pos.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Sửa</button>
+                    <button onclick="confirmDeletePosition('${pos.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-600">Xoá</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <button onclick="openPositionModal(null)" class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">Thêm vị trí</button>
+          </section>
+
+          <!-- Shifts -->
+          <section>
+            <div class="mb-2">
+              <h3 class="text-sm sm:text-base font-bold text-slate-800">Ca gác</h3>
+              <p class="text-xs text-slate-500">Ca qua nửa đêm (giờ kết thúc nhỏ hơn giờ bắt đầu) được tính sang ngày hôm sau.</p>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 shadow-2xs overflow-hidden mb-2.5">
+              ${state.shifts.map(sh => {
+                const c = SHIFT_COLORS[sh.color] || SHIFT_COLORS.amber;
+                return `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${c.dot}"></span>
+                      <span class="text-sm font-bold text-slate-800">${escapeHtml(sh.name)}</span>
+                      <span class="text-xs text-slate-500">${sh.start}–${sh.end}</span>
+                      ${sh.isNight ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-nightIndigo">Ca đêm</span>' : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="openShiftModal('${sh.id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Sửa</button>
+                      <button onclick="confirmDeleteShift('${sh.id}')" class="px-3 py-1.5 rounded-lg border border-red-200 bg-white hover:bg-red-50 text-xs font-medium text-red-600">Xoá</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <button onclick="openShiftModal(null)" class="px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">Thêm ca gác</button>
+          </section>
+
+          <!-- Offline Data Management -->
+          <section class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-2xs">
+            <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-3">Sao lưu &amp; Khôi phục dữ liệu Offline</h3>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button onclick="downloadBackupJSON()" class="px-3.5 py-2 rounded-lg border border-tealMil text-tealMil hover:bg-tealMil-light text-xs sm:text-sm font-semibold">Sao lưu toàn bộ (.json)</button>
+              <label class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                Khôi phục từ file (.json)
+                <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden" />
+              </label>
+              <button onclick="confirmResetSample()" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700">Khôi phục dữ liệu mẫu</button>
+              <button onclick="confirmWipeAll()" class="px-3.5 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-xs sm:text-sm font-semibold text-red-700">Xoá toàn bộ dữ liệu</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       6. SCHEDULE INTERACTIONS (VIEW, SEARCH, SWAP, COPY, ASSIGN MODAL)
+       ========================================================================= */
+    function setViewMode(mode) {
+      ui.viewMode = mode;
+      renderApp();
+    }
+
+    function toggleOrderNumbers() {
+      state.showOrderNumbers = !state.showOrderNumbers;
+      saveState();
+      renderApp();
+    }
+
+    function onSearchSchedule(val) {
+      ui.searchSchedule = val;
+      renderApp();
+    }
+
+    function toggleWarnings() {
+      ui.warningsExpanded = !ui.warningsExpanded;
+      renderApp();
+    }
+
+    function toggleSwapMode() {
+      ui.swapMode = !ui.swapMode;
+      ui.swapSource = null;
+      renderApp();
+    }
+
+    function handlePillClick(dateISO, shiftId, posId, personId) {
+      if (!ui.swapMode) {
+        openAssignModal(dateISO, shiftId, posId);
+        return;
+      }
+      if (!ui.swapSource) {
+        ui.swapSource = { date: dateISO, shiftId, posId, personId };
+        renderApp();
+        return;
+      }
+      if (ui.swapSource.date === dateISO && ui.swapSource.shiftId === shiftId && ui.swapSource.posId === posId && ui.swapSource.personId === personId) {
+        ui.swapSource = null;
+        renderApp();
+        return;
+      }
+      const s = ui.swapSource;
+      const listA = [...getAssignedIds(s.date, s.shiftId, s.posId)];
+      const listB = [...getAssignedIds(dateISO, shiftId, posId)];
+      const idxA = listA.indexOf(s.personId);
+      const idxB = listB.indexOf(personId);
+      if (idxA !== -1 && idxB !== -1) {
+        if (s.date === dateISO && s.shiftId === shiftId && s.posId === posId) {
+          showToast('Hai người đang ở cùng một ô gác.', 'info');
+        } else {
+          listA[idxA] = personId;
+          listB[idxB] = s.personId;
+          setAssignedIds(s.date, s.shiftId, s.posId, listA);
+          setAssignedIds(dateISO, shiftId, posId, listB);
+          saveState();
+          showToast(`Đã đổi gác giữa ${getPersonById(s.personId)?.name || ''} và ${getPersonById(personId)?.name || ''}!`, 'success');
+        }
+      }
+      ui.swapSource = null;
+      ui.swapMode = false;
+      renderApp();
+    }
+
+    function openCopyScheduleModal() {
+      const mDates = getCurrentMonthAllDates();
+      const body = `
+        <div class="space-y-4 text-xs sm:text-sm">
+          <!-- Option 1: Duplicate Week 1 to whole month -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
+            <div class="font-bold text-slate-800 mb-1">Nhân bản Tuần 1 (ngày 1–7) cho cả tháng ${String(state.selectedMonth).padStart(2, '0')}/${state.selectedYear}</div>
+            <p class="text-xs text-slate-500 mb-2.5">Lặp lại lịch của 7 ngày đầu tháng cho toàn bộ các tuần còn lại trong tháng.</p>
+            <button onclick="duplicateWeek1ToMonth()" class="px-3.5 py-1.5 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs font-semibold">Thực hiện nhân bản</button>
+          </div>
+
+          <!-- Option 2: Copy 1 day to range -->
+          <form id="copy-day-form" class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5">
+            <div class="font-bold text-slate-800">Sao chép lịch của 1 ngày sang nhiều ngày</div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">Ngày nguồn</label>
+              <input type="date" name="srcDate" required value="${mDates[0]}" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-slate-600 mb-1">Dán từ ngày</label>
+                <input type="date" name="dstStart" required value="${mDates[1] || mDates[0]}" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-600 mb-1">Đến ngày</label>
+                <input type="date" name="dstEnd" required value="${mDates[mDates.length - 1]}" class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs" />
+              </div>
+            </div>
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg border border-tealMil text-tealMil hover:bg-tealMil-light text-xs font-semibold">Sao chép sang khoảng ngày</button>
+          </form>
+        </div>
+      `;
+      openModal('Sao chép lịch gác', body, 'max-w-md');
+
+      document.getElementById('copy-day-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const src = fd.get('srcDate');
+        const dstStart = fd.get('dstStart');
+        const dstEnd = fd.get('dstEnd');
+        if (!state.schedule[src]) {
+          showToast('Ngày nguồn chưa có dữ liệu phân công.', 'error');
+          return;
+        }
+        if (dstEnd < dstStart) {
+          showToast('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.', 'error');
+          return;
+        }
+        let cur = dstStart;
+        let count = 0;
+        while (cur <= dstEnd && count < 62) {
+          state.schedule[cur] = JSON.parse(JSON.stringify(state.schedule[src]));
+          cur = addDays(cur, 1);
+          count++;
+        }
+        saveState();
+        closeModal();
+        showToast(`Đã sao chép lịch sang ${count} ngày!`, 'success');
+        renderApp();
+      };
+    }
+
+    function duplicateWeek1ToMonth() {
+      const mDates = getCurrentMonthAllDates();
+      for (let i = 7; i < mDates.length; i++) {
+        const srcDate = mDates[i % 7];
+        if (state.schedule[srcDate]) {
+          state.schedule[mDates[i]] = JSON.parse(JSON.stringify(state.schedule[srcDate]));
+        }
+      }
+      saveState();
+      closeModal();
+      showToast(`Đã nhân bản Tuần 1 sang cả tháng ${String(state.selectedMonth).padStart(2, '0')}/${state.selectedYear}!`, 'success');
+      renderApp();
+    }
+
+    function confirmClearSchedule() {
+      const dates = getActiveScopeDates();
+      openConfirm(`Xoá bảng gác (${dates.length} ngày)?`, 'Mọi phân công trong phạm vi đang xem sẽ bị xoá trống.', () => {
+        dates.forEach(d => { state.schedule[d] = {}; });
+        saveState();
+        showToast(`Đã xoá bảng gác (${dates.length} ngày).`, 'info');
+        renderApp();
+      });
+    }
+
+    function openAssignModal(dateISO, shiftId, posId) {
+      const shiftIdx = state.shifts.findIndex(s => s.id === shiftId);
+      const shift = state.shifts[shiftIdx];
+      const pos = state.positions.find(p => p.id === posId);
+      if (!shift || !pos) return;
+
+      const dt = parseDateISO(dateISO);
+      const { soldierReq, qncnReq, total } = getRequiredCounts(pos, shiftIdx);
+      const assignedIds = getAssignedIds(dateISO, shiftId, posId);
+      const analysis = analyzeDates(getActiveScopeDates());
+
+      const inSameShift = new Set();
+      state.positions.forEach(otherPos => {
+        if (otherPos.id !== posId) {
+          getAssignedIds(dateISO, shiftId, otherPos.id).forEach(id => inSameShift.add(id));
+        }
+      });
+
+      const candidates = state.personnel
+        .filter(p => !assignedIds.includes(p.id))
+        .sort((a, b) => (analysis.personStats[a.id]?.total || 0) - (analysis.personStats[b.id]?.total || 0));
+
+      const bodyHtml = `
+        <div class="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div class="font-bold text-slate-800 text-sm">${escapeHtml(pos.name)} · ${escapeHtml(shift.name)} (${shift.start}–${shift.end})</div>
+          <div class="text-slate-500 mt-0.5">${DAY_NAMES_FULL[dt.getDay()]} ${formatDDMMYYYY(dateISO)} · Định mức: <strong>${soldierReq} chiến sĩ${qncnReq > 0 ? ` + ${qncnReq} QNCN` : ''}</strong></div>
+        </div>
+
+        <div class="mb-4">
+          <div class="text-xs font-bold text-slate-700 mb-2">Đang được xếp (${assignedIds.length}/${total})</div>
+          ${assignedIds.length === 0 ? `<div class="text-xs text-slate-400 italic">Chưa có người nào được xếp vào ô này.</div>` : `
+            <div class="space-y-1.5">
+              ${assignedIds.map(id => {
+                const p = getPersonById(id);
+                if (!p) return '';
+                return `
+                  <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-tealMil-light/70 border border-tealMil-border">
+                    <div>
+                      <span class="text-xs sm:text-sm font-bold text-slate-800">${escapeHtml(p.name)}</span>
+                      <span class="ml-1.5 text-[11px] text-slate-600">${escapeHtml(p.rank)} · ${p.role === 'qncn' ? 'QNCN' : escapeHtml(p.squad)}</span>
+                    </div>
+                    <button onclick="removeFromCell('${dateISO}', '${shiftId}', '${posId}', '${p.id}')" class="px-2.5 py-1 rounded bg-white border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold">Gỡ</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+
+        <div>
+          <div class="text-xs font-bold text-slate-700 mb-2">Chọn người để xếp (ưu tiên người ít ca nhất)</div>
+          <div class="max-h-[280px] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+            ${candidates.map(p => {
+              const st = analysis.personStats[p.id] || { total: 0, night: 0 };
+              const onLeave = isPersonOnLeave(p.id, dateISO);
+              const busy = inSameShift.has(p.id);
+              const warnTags = [];
+              if (!p.active) warnTags.push('<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px]">Miễn gác</span>');
+              if (onLeave) warnTags.push('<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-semibold">Đang nghỉ phép</span>');
+              if (busy) warnTags.push('<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">Đang gác vị trí khác</span>');
+
+              return `
+                <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs sm:text-sm font-semibold text-slate-800">${escapeHtml(p.name)}</span>
+                      ${p.role === 'qncn' ? '<span class="px-1.5 py-0.5 rounded bg-tealMil-light text-tealMil text-[10px] font-bold">QNCN</span>' : ''}
+                      ${warnTags.join('')}
+                    </div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(p.rank)} · ${escapeHtml(p.squad)} · <strong>${st.total} ca</strong> (${st.night} đêm)</div>
+                  </div>
+                  <button onclick="addToCell('${dateISO}', '${shiftId}', '${posId}', '${p.id}')" class="px-3 py-1.5 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs font-semibold shrink-0">Xếp</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      openModal('Xếp / sửa người gác', bodyHtml, 'max-w-lg');
+    }
+
+    function addToCell(dateISO, shiftId, posId, personId) {
+      const list = [...getAssignedIds(dateISO, shiftId, posId)];
+      if (!list.includes(personId)) {
+        list.push(personId);
+        setAssignedIds(dateISO, shiftId, posId, list);
+        saveState();
+        renderApp();
+        openAssignModal(dateISO, shiftId, posId);
+      }
+    }
+
+    function removeFromCell(dateISO, shiftId, posId, personId) {
+      const list = getAssignedIds(dateISO, shiftId, posId).filter(id => id !== personId);
+      setAssignedIds(dateISO, shiftId, posId, list);
+      saveState();
+      renderApp();
+      openAssignModal(dateISO, shiftId, posId);
+    }
+
+    /* =========================================================================
+       7. PERSONNEL, LEAVES, HISTORY & CONFIG ACTIONS
+       ========================================================================= */
+    function sortPersonnel(role, by) {
+      const list = state.personnel.filter(p => p.role === role);
+      if (by === 'name') {
+        list.sort((a, b) => getShortName(a.name).localeCompare(getShortName(b.name), 'vi'));
+      } else if (by === 'rank') {
+        list.sort((a, b) => {
+          const ia = RANK_ORDER.indexOf(a.rank);
+          const ib = RANK_ORDER.indexOf(b.rank);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+      } else if (by === 'squad') {
+        list.sort((a, b) => (a.squad || '').localeCompare(b.squad || '', 'vi'));
+      }
+      list.forEach((p, idx) => { p.order = idx + 1; });
+      saveState();
+      renderApp();
+    }
+
+    function movePerson(personId, role, dir) {
+      const list = state.personnel.filter(p => p.role === role).sort((a, b) => a.order - b.order);
+      const idx = list.findIndex(p => p.id === personId);
+      const target = idx + dir;
+      if (idx < 0 || target < 0 || target >= list.length) return;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      list.forEach((p, i) => { p.order = i + 1; });
+      saveState();
+      renderApp();
+    }
+
+    function onDragStartPerson(e, id) { ui.dragPersonId = id; e.currentTarget.classList.add('dragging-row'); }
+    function onDragOverPerson(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over-row'); }
+    function onDragLeavePerson(e) { e.currentTarget.classList.remove('drag-over-row'); }
+    function onDropPerson(e, targetId, role) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over-row');
+      if (!ui.dragPersonId || ui.dragPersonId === targetId) return;
+      const list = state.personnel.filter(p => p.role === role).sort((a, b) => a.order - b.order);
+      const fromIdx = list.findIndex(p => p.id === ui.dragPersonId);
+      const toIdx = list.findIndex(p => p.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      list.forEach((p, i) => { p.order = i + 1; });
+      ui.dragPersonId = null;
+      saveState();
+      renderApp();
+    }
+
+    function toggleBulkSelect() { ui.bulkSelectMode = !ui.bulkSelectMode; ui.selectedPersonIds.clear(); renderApp(); }
+    function toggleSelectPerson(id) {
+      if (ui.selectedPersonIds.has(id)) ui.selectedPersonIds.delete(id);
+      else ui.selectedPersonIds.add(id);
+      renderApp();
+    }
+
+    function bulkToggleActive(activeVal) {
+      if (ui.selectedPersonIds.size === 0) return;
+      state.personnel.forEach(p => { if (ui.selectedPersonIds.has(p.id)) p.active = activeVal; });
+      saveState();
+      showToast(`Đã cập nhật trạng thái cho ${ui.selectedPersonIds.size} người.`, 'success');
+      renderApp();
+    }
+
+    function bulkDeleteSelected() {
+      if (ui.selectedPersonIds.size === 0) return;
+      openConfirm(`Xoá ${ui.selectedPersonIds.size} quân nhân đã chọn?`, 'Họ cũng sẽ bị gỡ khỏi các ca gác hiện tại.', () => {
+        const ids = ui.selectedPersonIds;
+        state.personnel = state.personnel.filter(p => !ids.has(p.id));
+        state.leaves = state.leaves.filter(lv => !ids.has(lv.personId));
+        cleanScheduleOfDeletedPersonnel();
+        ui.selectedPersonIds.clear();
+        ui.bulkSelectMode = false;
+        saveState();
+        showToast('Đã xoá các quân nhân đã chọn.', 'info');
+        renderApp();
+      });
+    }
+
+    function cleanScheduleOfDeletedPersonnel() {
+      const validIds = new Set(state.personnel.map(p => p.id));
+      Object.keys(state.schedule).forEach(d => {
+        Object.keys(state.schedule[d]).forEach(sh => {
+          Object.keys(state.schedule[d][sh]).forEach(pos => {
+            state.schedule[d][sh][pos] = state.schedule[d][sh][pos].filter(id => validIds.has(id));
+          });
+        });
+      });
+    }
+
+    function openPersonModal(personId) {
+      const p = personId ? getPersonById(personId) : null;
+      const body = `
+        <form id="person-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên *</label>
+            <input name="name" required value="${escapeHtml(p?.name || '')}" placeholder="Ví dụ: Nguyễn Văn An" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-tealMil" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Cấp bậc</label>
+              <input name="rank" value="${escapeHtml(p?.rank || 'Binh nhất')}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tổ / Tiểu đội</label>
+              <input name="squad" value="${escapeHtml(p?.squad || 'Tiểu đội 1')}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nhóm quân nhân</label>
+              <select name="role" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+                <option value="soldier" ${!p || p.role === 'soldier' ? 'selected' : ''}>Chiến sĩ</option>
+                <option value="qncn" ${p && p.role === 'qncn' ? 'selected' : ''}>QNCN</option>
+              </select>
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                <input type="checkbox" name="active" ${!p || p.active ? 'checked' : ''} class="w-4 h-4 accent-tealMil rounded" />
+                Tham gia cắt gác
+              </label>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Lưu</button>
+          </div>
+        </form>
+      `;
+      openModal(p ? 'Sửa thông tin quân nhân' : 'Thêm quân nhân mới', body, 'max-w-md');
+      document.getElementById('person-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const role = fd.get('role');
+        if (p) {
+          p.name = fd.get('name').trim();
+          p.rank = fd.get('rank').trim();
+          p.squad = fd.get('squad').trim();
+          p.role = role;
+          p.active = fd.get('active') === 'on';
+        } else {
+          const maxOrder = state.personnel.filter(x => x.role === role).reduce((m, x) => Math.max(m, x.order), 0);
+          state.personnel.push({
+            id: uid('p'),
+            name: fd.get('name').trim(),
+            rank: fd.get('rank').trim(),
+            squad: fd.get('squad').trim(),
+            role,
+            active: fd.get('active') === 'on',
+            order: maxOrder + 1
+          });
+        }
+        saveState();
+        closeModal();
+        showToast(p ? 'Đã cập nhật thông tin.' : 'Đã thêm quân nhân mới!', 'success');
+        renderApp();
+      };
+    }
+
+    function confirmDeletePerson(id) {
+      const p = getPersonById(id);
+      if (!p) return;
+      openConfirm(`Xoá ${p.name}?`, 'Quân nhân này sẽ bị xoá khỏi danh sách và gỡ khỏi các ca đang xếp.', () => {
+        state.personnel = state.personnel.filter(x => x.id !== id);
+        state.leaves = state.leaves.filter(lv => lv.personId !== id);
+        cleanScheduleOfDeletedPersonnel();
+        saveState();
+        showToast(`Đã xoá ${p.name}.`, 'info');
+        renderApp();
+      });
+    }
+
+    /* Leaves (Add & Edit) */
+    function openLeaveModal(leaveId) {
+      const lv = leaveId ? state.leaves.find(x => x.id === leaveId) : null;
+      const today = getTodayISO();
+      const body = `
+        <form id="leave-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn quân nhân *</label>
+            <select name="personId" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+              ${state.personnel.map(p => `<option value="${p.id}" ${lv && lv.personId === p.id ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.rank)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Từ ngày *</label>
+              <input type="date" name="startDate" required value="${lv?.startDate || today}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Đến ngày *</label>
+              <input type="date" name="endDate" required value="${lv?.endDate || addDays(today, 2)}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Lý do</label>
+            <input name="reason" value="${escapeHtml(lv?.reason || 'Nghỉ phép năm')}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" name="removeFromSchedule" checked class="w-4 h-4 accent-tealMil rounded" />
+            Tự động gỡ người này khỏi các ca đã xếp trong thời gian nghỉ
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Lưu</button>
+          </div>
+        </form>
+      `;
+      openModal(lv ? 'Sửa lịch nghỉ phép' : 'Thêm nghỉ phép', body, 'max-w-md');
+      document.getElementById('leave-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const startDate = fd.get('startDate');
+        const endDate = fd.get('endDate');
+        if (endDate < startDate) {
+          showToast('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.', 'error');
+          return;
+        }
+        const personId = fd.get('personId');
+        const reason = fd.get('reason').trim() || 'Nghỉ phép';
+        if (lv) {
+          lv.personId = personId;
+          lv.startDate = startDate;
+          lv.endDate = endDate;
+          lv.reason = reason;
+        } else {
+          state.leaves.push({ id: uid('lv'), personId, startDate, endDate, reason });
+        }
+
+        if (fd.get('removeFromSchedule') === 'on') {
+          Object.keys(state.schedule).forEach(d => {
+            if (d >= startDate && d <= endDate) {
+              Object.keys(state.schedule[d]).forEach(sh => {
+                Object.keys(state.schedule[d][sh]).forEach(pos => {
+                  state.schedule[d][sh][pos] = state.schedule[d][sh][pos].filter(id => id !== personId);
+                });
+              });
+            }
+          });
+        }
+        saveState();
+        closeModal();
+        showToast(lv ? 'Đã cập nhật nghỉ phép.' : 'Đã thêm lịch nghỉ phép.', 'success');
+        renderApp();
+      };
+    }
+
+    function deleteLeave(id) {
+      state.leaves = state.leaves.filter(lv => lv.id !== id);
+      saveState();
+      showToast('Đã xoá đơn nghỉ phép.', 'info');
+      renderApp();
+    }
+
+    /* History */
+    function saveHistorySnapshotNow() {
+      const targetDate = state.schedule[getTodayISO()] ? getTodayISO() : state.selectedDayDate;
+      state.history.unshift({
+        id: uid('hist'),
+        date: targetDate,
+        savedAt: new Date().toISOString(),
+        unitName: state.unitName,
+        label: `Chốt sổ ngày ${formatDDMMYYYY(targetDate)}`,
+        auto: false,
+        shifts: JSON.parse(JSON.stringify(state.shifts)),
+        positions: JSON.parse(JSON.stringify(state.positions)),
+        scheduleDay: JSON.parse(JSON.stringify(state.schedule[targetDate] || {})),
+        personnelMap: Object.fromEntries(state.personnel.map(p => [p.id, { name: p.name, rank: p.rank, squad: p.squad, role: p.role }]))
+      });
+      if (state.history.length > 400) state.history = state.history.slice(0, 400);
+      saveState();
+      showToast(`Đã chốt sổ lưu lịch sử ngày ${formatDDMMYYYY(targetDate)}!`, 'success');
+      renderApp();
+    }
+
+    function openHistoryDetailModal(histId) {
+      const h = state.history.find(x => x.id === histId);
+      if (!h) return;
+      const rows = h.shifts.map(sh => {
+        const posCells = h.positions.map(pos => {
+          const ids = (h.scheduleDay[sh.id] && h.scheduleDay[sh.id][pos.id]) || [];
+          const names = ids.map(id => h.personnelMap[id]?.name || getPersonById(id)?.name || '—').join(', ');
+          return `<td class="px-2.5 py-2 border border-slate-200 text-xs">${escapeHtml(names || '—')}</td>`;
+        }).join('');
+        return `
+          <tr>
+            <td class="px-2.5 py-2 border border-slate-200 text-xs font-semibold whitespace-nowrap bg-slate-50">${escapeHtml(sh.name)} (${sh.start}–${sh.end})</td>
+            ${posCells}
+          </tr>
+        `;
+      }).join('');
+
+      const body = `
+        <div class="text-xs text-slate-500 mb-3">${escapeHtml(h.unitName)} · Ngày ${formatDDMMYYYY(h.date)}</div>
+        <div class="overflow-x-auto max-h-[60vh]">
+          <table class="w-full border-collapse text-left">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="px-2.5 py-2 border border-slate-200 text-xs font-bold">Ca gác</th>
+                ${h.positions.map(pos => `<th class="px-2.5 py-2 border border-slate-200 text-xs font-bold">${escapeHtml(pos.name)}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+      openModal(h.label || `Lịch sử ${formatDDMMYYYY(h.date)}`, body, 'max-w-3xl');
+    }
+
+    function deleteHistory(id) {
+      state.history = state.history.filter(x => x.id !== id);
+      saveState();
+      showToast('Đã xoá bản ghi lịch sử.', 'info');
+      renderApp();
+    }
+
+    /* Config CRUD */
+    function openPositionModal(posId) {
+      const pos = posId ? state.positions.find(p => p.id === posId) : null;
+      const body = `
+        <form id="pos-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên vị trí gác *</label>
+            <input name="name" required value="${escapeHtml(pos?.name || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Số Chiến sĩ / ca</label>
+              <input type="number" min="0" max="10" name="soldierCount" value="${pos ? pos.soldierCount : 1}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Số QNCN / ca</label>
+              <input type="number" min="0" max="10" name="qncnCount" value="${pos ? pos.qncnCount : 0}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Lưu</button>
+          </div>
+        </form>
+      `;
+      openModal(pos ? 'Sửa vị trí gác' : 'Thêm vị trí gác', body, 'max-w-sm');
+      document.getElementById('pos-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        if (pos) {
+          pos.name = fd.get('name').trim();
+          pos.soldierCount = Number(fd.get('soldierCount')) || 0;
+          pos.qncnCount = Number(fd.get('qncnCount')) || 0;
+        } else {
+          state.positions.push({
+            id: uid('pos'),
+            name: fd.get('name').trim(),
+            soldierCount: Number(fd.get('soldierCount')) || 0,
+            qncnCount: Number(fd.get('qncnCount')) || 0
+          });
+        }
+        saveState();
+        closeModal();
+        renderApp();
+      };
+    }
+
+    function confirmDeletePosition(id) {
+      openConfirm('Xoá vị trí gác này?', 'Vị trí này sẽ bị ẩn khỏi bảng gác.', () => {
+        state.positions = state.positions.filter(p => p.id !== id);
+        saveState();
+        renderApp();
+      });
+    }
+
+    function openShiftModal(shiftId) {
+      const sh = shiftId ? state.shifts.find(s => s.id === shiftId) : null;
+      const body = `
+        <form id="shift-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên ca *</label>
+            <input name="name" required value="${escapeHtml(sh?.name || `Ca ${state.shifts.length + 1}`)}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ bắt đầu</label>
+              <input type="time" name="start" required value="${sh?.start || '06:00'}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Giờ kết thúc</label>
+              <input type="time" name="end" required value="${sh?.end || '08:00'}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 items-center">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Màu hiển thị</label>
+              <select name="color" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white">
+                ${Object.entries(SHIFT_COLORS).map(([k, v]) => `<option value="${k}" ${(sh?.color || 'amber') === k ? 'selected' : ''}>${v.name}</option>`).join('')}
+              </select>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 pt-4 cursor-pointer">
+              <input type="checkbox" name="isNight" ${sh?.isNight ? 'checked' : ''} class="w-4 h-4 accent-nightIndigo rounded" />
+              Đánh dấu Ca đêm
+            </label>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Lưu</button>
+          </div>
+        </form>
+      `;
+      openModal(sh ? 'Sửa ca gác' : 'Thêm ca gác', body, 'max-w-sm');
+      document.getElementById('shift-form').onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const start = fd.get('start');
+        const end = fd.get('end');
+        if (sh) {
+          sh.name = fd.get('name').trim();
+          sh.start = start;
+          sh.end = end;
+          sh.color = fd.get('color');
+          sh.isNight = fd.get('isNight') === 'on';
+        } else {
+          state.shifts.push({
+            id: uid('sh'),
+            name: fd.get('name').trim(),
+            start,
+            end,
+            color: fd.get('color'),
+            isNight: fd.get('isNight') === 'on' || isNightTimeAuto(start, end)
+          });
+        }
+        saveState();
+        closeModal();
+        renderApp();
+      };
+    }
+
+    function confirmDeleteShift(id) {
+      openConfirm('Xoá ca gác này?', 'Các phân công trong ca này sẽ bị gỡ khỏi bảng.', () => {
+        state.shifts = state.shifts.filter(s => s.id !== id);
+        if (state.config.qncnEndShiftIdx >= state.shifts.length) {
+          state.config.qncnEndShiftIdx = Math.max(0, state.shifts.length - 1);
+        }
+        saveState();
+        renderApp();
+      });
+    }
+
+    /* =========================================================================
+       8. HEADER MODALS: LIVE SHIFT, UNIT NAME, BACKUP / INSTALL
+       ========================================================================= */
+    function openCurrentShiftModal() {
+      const renderLive = () => {
+        const now = new Date();
+        const todayISO = formatDateISO(now);
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const nowSec = now.getSeconds();
+
+        let curIdx = -1;
+        state.shifts.forEach((sh, idx) => {
+          const s = timeToMinutes(sh.start);
+          let e = timeToMinutes(sh.end);
+          if (e <= s) {
+            if (nowMin >= s || nowMin < e) curIdx = idx;
+          } else {
+            if (nowMin >= s && nowMin < e) curIdx = idx;
+          }
+        });
+
+        const curShift = curIdx !== -1 ? state.shifts[curIdx] : null;
+        const nextIdx = curIdx !== -1 ? (curIdx + 1) % state.shifts.length : 0;
+        const nextShift = state.shifts[nextIdx];
+
+        let countdownStr = '--:--:--';
+        if (curShift) {
+          let endMin = timeToMinutes(curShift.end);
+          const startMin = timeToMinutes(curShift.start);
+          let curM = nowMin;
+          if (endMin <= startMin) {
+            endMin += 24 * 60;
+            if (curM < startMin) curM += 24 * 60;
+          }
+          const diffSec = Math.max(0, (endMin - curM) * 60 - nowSec);
+          const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+          const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+          const ss = String(diffSec % 60).padStart(2, '0');
+          countdownStr = `${hh}:${mm}:${ss}`;
+        }
+
+        const renderShiftList = (sh) => {
+          if (!sh) return '<div class="text-xs text-slate-400">Không xác định được ca.</div>';
+          return state.positions.map(pos => {
+            const ids = getAssignedIds(todayISO, sh.id, pos.id);
+            const names = ids.map(id => {
+              const p = getPersonById(id);
+              return p ? `<span class="inline-block px-2.5 py-1 rounded-full bg-tealMil-light text-tealMil font-semibold text-xs">${escapeHtml(p.name)}${p.role === 'qncn' ? ' (QNCN)' : ''}</span>` : '';
+            }).join(' ');
+            return `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 py-2 border-b border-slate-100 last:border-0">
+                <span class="text-xs font-bold text-slate-700">${escapeHtml(pos.name)}</span>
+                <div class="flex flex-wrap gap-1">${names || '<span class="text-xs text-amber-600 italic">Chưa xếp người</span>'}</div>
+              </div>
+            `;
+          }).join('');
+        };
+
+        const el = document.getElementById('live-shift-body');
+        if (!el) return;
+        el.innerHTML = `
+          <div class="p-4 rounded-xl bg-tealMil text-white mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-xs text-teal-100">${DAY_NAMES_FULL[now.getDay()]}, ${formatDDMMYYYY(todayISO)} · ${now.toLocaleTimeString('vi-VN')}</div>
+              <div class="text-lg font-bold mt-0.5">${curShift ? `${escapeHtml(curShift.name)} (${curShift.start}–${curShift.end})` : 'Ngoài khung ca gác'}</div>
+            </div>
+            <div class="text-left sm:text-right bg-black/15 px-3 py-2 rounded-lg">
+              <div class="text-[10px] uppercase tracking-wider text-teal-100">Đổi ca sau</div>
+              <div class="text-xl font-mono font-bold">${countdownStr}</div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Đang thực hiện nhiệm vụ</div>
+            <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-1">${renderShiftList(curShift)}</div>
+          </div>
+
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Ca kế tiếp: ${nextShift ? `${escapeHtml(nextShift.name)} (${nextShift.start}–${nextShift.end})` : ''}</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-1">${renderShiftList(nextShift)}</div>
+          </div>
+        `;
+      };
+
+      openModal('Ca đang gác trực tiếp', '<div id="live-shift-body"></div>', 'max-w-lg', () => {
+        if (ui.liveTimer) { clearInterval(ui.liveTimer); ui.liveTimer = null; }
+      });
+      renderLive();
+      ui.liveTimer = setInterval(renderLive, 1000);
+    }
+
+    function openEditUnitModal() {
+      const body = `
+        <form id="unit-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên đơn vị</label>
+            <input name="unitName" required value="${escapeHtml(state.unitName)}" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-tealMil" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600">Huỷ</button>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-tealMil text-white text-xs font-semibold">Lưu</button>
+          </div>
+        </form>
+      `;
+      openModal('Đổi tên đơn vị', body, 'max-w-sm');
+      document.getElementById('unit-form').onsubmit = (e) => {
+        e.preventDefault();
+        state.unitName = new FormData(e.target).get('unitName').trim() || 'Đơn vị';
+        saveState();
+        closeModal();
+        renderApp();
+      };
+    }
+
+    function openBackupModal() {
+      const body = `
+        <div class="space-y-4 text-xs sm:text-sm">
+          <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900">
+            <div class="font-bold mb-1">Hoạt động 100% Offline</div>
+            Mọi dữ liệu quân số, lịch gác cả tháng, nghỉ phép và cấu hình đều được tự động lưu ngay trên thiết bị này (LocalStorage). Không cần đăng nhập, không cần mạng.
+          </div>
+
+          <div class="space-y-2">
+            <div class="font-bold text-slate-800">Sao lưu &amp; Khôi phục dữ liệu (JSON)</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadBackupJSON()" class="px-3.5 py-2 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs font-semibold">Tải bản sao lưu (.json)</button>
+              <label class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
+                Khôi phục từ file (.json)
+                <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs text-slate-600">
+            <div class="font-bold text-slate-800 text-sm">Hướng dẫn cài dùng Offline trên Điện thoại &amp; PC</div>
+            <p><strong>• Android (Chrome):</strong> Bấm biểu tượng <strong>⋮</strong> góc trên phải → chọn <strong>"Thêm vào màn hình chính"</strong>.</p>
+            <p><strong>• iPhone (Safari):</strong> Bấm nút <strong>Chia sẻ (↑)</strong> ở dưới → chọn <strong>"Thêm vào MH chính"</strong>.</p>
+            <p><strong>• Máy tính (PC):</strong> Lưu file HTML này về máy và mở trực tiếp bằng Chrome/Edge kể cả khi ngắt mạng hoàn toàn.</p>
+          </div>
+        </div>
+      `;
+      openModal('Cài ứng dụng & Sao lưu Offline', body, 'max-w-lg');
+    }
+
+    function downloadBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+      triggerDownload(blob, `SoCatGac_Backup_${getTodayISO()}.json`);
+      showToast('Đã tải file sao lưu JSON!', 'success');
+    }
+
+    function restoreBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.personnel || !parsed.shifts || !parsed.positions) throw new Error('File không đúng định dạng Sổ cắt gác.');
+          state = parsed;
+          saveState();
+          closeModal();
+          showToast('Khôi phục dữ liệu thành công!', 'success');
+          renderApp();
+        } catch (err) {
+          showToast('Lỗi đọc file JSON: ' + err.message, 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetSample() {
+      openConfirm('Khôi phục dữ liệu mẫu?', 'Dữ liệu hiện tại sẽ được thay thế bằng bộ dữ liệu mẫu Đại đội 3 và tự động cắt gác cả tháng.', () => {
+        state = createDefaultData();
+        autoAssignRange(getMonthDates(state.selectedYear, state.selectedMonth), false, false);
+        saveState();
+        showToast('Đã khôi phục dữ liệu mẫu!', 'success');
+        renderApp();
+      });
+    }
+
+    function confirmWipeAll() {
+      openConfirm('Xoá toàn bộ dữ liệu?', 'Danh sách quân số, lịch gác, nghỉ phép và lịch sử sẽ bị xoá sạch.', () => {
+        state.personnel = [];
+        state.leaves = [];
+        state.schedule = {};
+        state.history = [];
+        state.showBanner = false;
+        saveState();
+        showToast('Đã xoá toàn bộ dữ liệu.', 'info');
+        renderApp();
+      });
+    }
+
+    /* =========================================================================
+       9. EXCEL IMPORT & EXPORT (SHEETJS + 100% OFFLINE FALLBACK)
+       ========================================================================= */
+    let excelPreviewRows = [];
+
+    function openExcelImportModal() {
+      excelPreviewRows = [];
+      const body = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span>Hỗ trợ file <strong>.xlsx, .xls, .csv</strong> hoặc dán trực tiếp từ Excel (Ctrl+V).</span>
+            <button onclick="downloadExcelTemplate()" class="text-tealMil font-semibold hover:underline">↓ Tải file mẫu Excel</button>
+          </div>
+
+          <label class="block border-2 border-dashed border-slate-300 hover:border-tealMil rounded-xl p-5 text-center cursor-pointer bg-slate-50/70 transition">
+            <div class="text-sm font-semibold text-slate-700">Bấm chọn file Excel / CSV từ máy</div>
+            <div class="text-xs text-slate-400 mt-1">Cột chuẩn: Họ tên, Cấp bậc, Tổ/Tiểu đội, Loại (Chiến sĩ / QNCN), Trạng thái</div>
+            <input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" onchange="handleExcelFileUpload(event)" class="hidden" />
+          </label>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hoặc dán trực tiếp bảng copy từ Excel (Ctrl+V — dùng được 100% offline):</label>
+            <textarea id="excel-paste-area" rows="3" oninput="handleExcelPaste(this.value)" placeholder="Họ tên	Cấp bậc	Tiểu đội	Loại&#10;Nguyễn Văn A	Hạ sĩ	Tiểu đội 1	Chiến sĩ" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs font-mono focus:outline-none focus:border-tealMil"></textarea>
+          </div>
+
+          <div id="excel-preview-box" class="hidden space-y-3">
+            <div id="excel-preview-summary" class="text-xs font-semibold text-tealMil bg-tealMil-light px-3 py-2 rounded-lg"></div>
+            <div class="max-h-[200px] overflow-y-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-50 sticky top-0">
+                  <tr>
+                    <th class="px-2.5 py-1.5 border-b">Họ và tên</th>
+                    <th class="px-2.5 py-1.5 border-b">Cấp bậc</th>
+                    <th class="px-2.5 py-1.5 border-b">Tổ / Tiểu đội</th>
+                    <th class="px-2.5 py-1.5 border-b">Loại</th>
+                    <th class="px-2.5 py-1.5 border-b">Gác</th>
+                  </tr>
+                </thead>
+                <tbody id="excel-preview-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-3 text-xs">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                  <input type="radio" name="importMode" value="replace" checked class="accent-tealMil" /> Thay thế toàn bộ
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                  <input type="radio" name="importMode" value="append" class="accent-tealMil" /> Thêm vào danh sách
+                </label>
+              </div>
+              <button onclick="confirmExcelImport()" class="px-4 py-2 rounded-lg bg-tealMil hover:bg-tealMil-hover text-white text-xs sm:text-sm font-semibold">Xác nhận nạp dữ liệu</button>
+            </div>
+          </div>
+        </div>
+      `;
+      openModal('Nhập danh sách quân số từ Excel', body, 'max-w-2xl');
+    }
+
+    function normalizeHeader(str) {
+      return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function parseMatrixToPersonnel(matrix) {
+      if (!matrix || matrix.length === 0) return [];
+      let headerIdx = 0;
+      let colMap = { name: 0, rank: 1, squad: 2, role: 3, active: 4 };
+      let hasHeader = false;
+
+      for (let r = 0; r < Math.min(5, matrix.length); r++) {
+        const row = matrix[r].map(normalizeHeader);
+        const nameCol = row.findIndex(c => c.includes('ho va ten') || c.includes('ho ten') || c === 'ten' || c.includes('name'));
+        if (nameCol !== -1) {
+          headerIdx = r;
+          hasHeader = true;
+          colMap.name = nameCol;
+          colMap.rank = row.findIndex(c => c.includes('cap bac') || c.includes('rank'));
+          colMap.squad = row.findIndex(c => c.includes('to') || c.includes('tieu doi') || c.includes('don vi') || c.includes('squad'));
+          colMap.role = row.findIndex(c => c.includes('nhom') || c.includes('loai') || c.includes('qncn') || c.includes('role'));
+          colMap.active = row.findIndex(c => c.includes('trang thai') || c.includes('tham gia') || c.includes('gac') || c.includes('active'));
+          break;
+        }
+      }
+
+      const startRow = hasHeader ? headerIdx + 1 : 0;
+      const result = [];
+      for (let i = startRow; i < matrix.length; i++) {
+        const row = matrix[i];
+        if (!row) continue;
+        const name = String(row[colMap.name] || '').trim();
+        if (!name || normalizeHeader(name) === 'stt') continue;
+
+        const rank = colMap.rank >= 0 ? String(row[colMap.rank] || '').trim() : '';
+        const squad = colMap.squad >= 0 ? String(row[colMap.squad] || '').trim() : '';
+        const roleRaw = colMap.role >= 0 ? normalizeHeader(row[colMap.role]) : '';
+        const role = (roleRaw.includes('qncn') || roleRaw.includes('chuyen nghiep') || roleRaw.includes('si quan') || roleRaw.includes('uy')) ? 'qncn' : 'soldier';
+
+        const activeRaw = colMap.active >= 0 ? normalizeHeader(row[colMap.active]) : 'co';
+        const active = !(activeRaw === 'khong' || activeRaw === '0' || activeRaw === 'false' || activeRaw.includes('mien') || activeRaw.includes('nghi'));
+
+        result.push({ name, rank: rank || (role === 'qncn' ? 'Thiếu úy' : 'Binh nhất'), squad: squad || (role === 'qncn' ? 'Ban chỉ huy' : 'Tiểu đội 1'), role, active });
+      }
+      return result;
+    }
+
+    function parseDelimitedText(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return [];
+      const sep = lines[0].includes('\t') ? '\t' : (lines[0].includes(';') ? ';' : ',');
+      return lines.map(line => line.split(sep).map(cell => cell.replace(/^"|"$/g, '').trim()));
+    }
+
+    function handleExcelFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            showExcelPreview(parseMatrixToPersonnel(matrix));
+          } catch (err) {
+            showToast('Không đọc được file Excel. Hãy thử lưu dạng CSV hoặc copy-dán trực tiếp!', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          showExcelPreview(parseMatrixToPersonnel(parseDelimitedText(e.target.result)));
+        };
+        reader.readAsText(file, 'UTF-8');
+      }
+    }
+
+    function handleExcelPaste(text) {
+      if (!text.trim()) {
+        document.getElementById('excel-preview-box').classList.add('hidden');
+        return;
+      }
+      showExcelPreview(parseMatrixToPersonnel(parseDelimitedText(text)));
+    }
+
+    function showExcelPreview(rows) {
+      excelPreviewRows = rows;
+      const box = document.getElementById('excel-preview-box');
+      const summary = document.getElementById('excel-preview-summary');
+      const tbody = document.getElementById('excel-preview-tbody');
+
+      if (!rows.length) {
+        box.classList.add('hidden');
+        showToast('Không tìm thấy dữ liệu hợp lệ. Kiểm tra lại cột Họ tên.', 'error');
+        return;
+      }
+
+      const sCount = rows.filter(r => r.role === 'soldier').length;
+      const qCount = rows.filter(r => r.role === 'qncn').length;
+      summary.textContent = `Đã đọc hợp lệ ${rows.length} quân nhân (${sCount} Chiến sĩ, ${qCount} QNCN).`;
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td class="px-2.5 py-1.5 font-semibold text-slate-800">${escapeHtml(r.name)}</td>
+          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(r.rank)}</td>
+          <td class="px-2.5 py-1.5 text-slate-600">${escapeHtml(r.squad)}</td>
+          <td class="px-2.5 py-1.5">${r.role === 'qncn' ? '<span class="text-tealMil font-bold">QNCN</span>' : 'Chiến sĩ'}</td>
+          <td class="px-2.5 py-1.5">${r.active ? 'Có' : 'Miễn'}</td>
+        </tr>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function confirmExcelImport() {
+      if (!excelPreviewRows.length) return;
+      const mode = document.querySelector('input[name="importMode"]:checked')?.value || 'replace';
+
+      if (mode === 'replace') {
+        let sOrder = 1, qOrder = 1;
+        state.personnel = excelPreviewRows.map(r => ({
+          id: uid('p'),
+          name: r.name,
+          rank: r.rank,
+          squad: r.squad,
+          role: r.role,
+          active: r.active,
+          order: r.role === 'qncn' ? qOrder++ : sOrder++
+        }));
+        state.leaves = [];
+        state.schedule = {};
+        state.showBanner = false;
+      } else {
+        let sOrder = state.personnel.filter(x => x.role === 'soldier').length + 1;
+        let qOrder = state.personnel.filter(x => x.role === 'qncn').length + 1;
+        excelPreviewRows.forEach(r => {
+          state.personnel.push({
+            id: uid('p'),
+            name: r.name,
+            rank: r.rank,
+            squad: r.squad,
+            role: r.role,
+            active: r.active,
+            order: r.role === 'qncn' ? qOrder++ : sOrder++
+          });
+        });
+        state.showBanner = false;
+      }
+
+      saveState();
+      closeModal();
+      showToast(`Đã nạp thành công ${excelPreviewRows.length} quân nhân!`, 'success');
+      renderApp();
+    }
+
+    function downloadExcelTemplate() {
+      const headers = ['Họ tên', 'Cấp bậc', 'Tổ/Tiểu đội', 'Loại', 'Trạng thái'];
+      const sample = [
+        ['Nguyễn Văn An', 'Hạ sĩ', 'Tiểu đội 1', 'Chiến sĩ', 'Có'],
+        ['Trần Minh Đức', 'Binh nhất', 'Tiểu đội 2', 'Chiến sĩ', 'Có'],
+        ['Lê Hoàng Phúc', 'Thiếu úy', 'Ban chỉ huy', 'QNCN', 'Có']
+      ];
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet([headers, ...sample]);
+        ws['!cols'] = [{ wch: 22 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 12 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'QuanSoMau');
+        XLSX.writeFile(wb, 'Mau_Nhap_Quan_So_Cat_Gac.xlsx');
+      } else {
+        const csv = '\uFEFF' + [headers, ...sample].map(r => r.map(c => `"${c}"`).join(',')).join('\r\n');
+        triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'Mau_Nhap_Quan_So_Cat_Gac.csv');
+      }
+      showToast('Đã tải file mẫu nhập quân số!', 'success');
+    }
+
+    function exportScheduleExcel() {
+      const dates = ui.activeTab === 'stats'
+        ? (ui.statsScope === 'month' ? getCurrentMonthAllDates() : getCurrentWeekDates())
+        : getActiveScopeDates();
+      const analysis = analyzeDates(dates);
+      const titleSuffix = dates.length > 7
+        ? `Thang_${String(state.selectedMonth).padStart(2, '0')}_${state.selectedYear}`
+        : `${dates[0]}_den_${dates[dates.length - 1]}`;
+
+      const headerRow = ['Ca gác', 'Khung giờ', 'Vị trí', ...dates.map(d => {
+        const dt = parseDateISO(d);
+        return `${DAY_NAMES_SHORT[dt.getDay()]} ${formatDDMM(d)}`;
+      })];
+
+      const rows = [
+        [`SỔ CẮT GÁC - ${state.unitName.toUpperCase()}`],
+        [`Phạm vi: ${formatDDMMYYYY(dates[0])} đến ${formatDDMMYYYY(dates[dates.length - 1])} (${dates.length} ngày)`],
+        [],
+        headerRow
+      ];
+
+      state.shifts.forEach(sh => {
+        state.positions.forEach(pos => {
+          const line = [sh.name, `${sh.start}-${sh.end}`, pos.name];
+          dates.forEach(d => {
+            const names = getAssignedIds(d, sh.id, pos.id).map(id => {
+              const p = getPersonById(id);
+              return p ? (p.role === 'qncn' ? `${p.name} (QNCN)` : p.name) : '';
+            }).filter(Boolean).join(', ');
+            line.push(names || '—');
+          });
+          rows.push(line);
+        });
+      });
+
+      const statsRows = [
+        ['Họ và tên', 'Cấp bậc', 'Tổ / Tiểu đội', 'Nhóm', 'Tổng số ca', 'Ca ngày', 'Ca đêm', 'Tổng giờ'],
+        ...state.personnel.map(p => {
+          const st = analysis.personStats[p.id] || { total: 0, day: 0, night: 0, hours: 0 };
+          return [p.name, p.rank, p.squad, p.role === 'qncn' ? 'QNCN' : 'Chiến sĩ', st.total, st.day, st.night, st.hours];
+        })
+      ];
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws1 = XLSX.utils.aoa_to_sheet(rows);
+        ws1['!cols'] = [{ wch: 9 }, { wch: 13 }, { wch: 14 }, ...dates.map(() => ({ wch: 20 }))];
+        XLSX.utils.book_append_sheet(wb, ws1, 'BangGac');
+
+        const ws2 = XLSX.utils.aoa_to_sheet(statsRows);
+        ws2['!cols'] = [{ wch: 22 }, { wch: 12 }, { wch: 15 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
+        XLSX.utils.book_append_sheet(wb, ws2, 'ThongKeQuanSo');
+
+        XLSX.writeFile(wb, `Bang_Gac_${titleSuffix}.xlsx`);
+      } else {
+        // 100% Offline HTML Spreadsheet (.xls) fallback
+        const htmlTable = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+          <head><meta charset="UTF-8" /><style>td,th{border:1px solid #cbd5e1;padding:4px 6px;font-family:Arial,sans-serif;font-size:11px;}</style></head>
+          <body>
+            <table>
+              ${rows.map((r, i) => `<tr style="${i===3?'background:#0f766e;color:#fff;font-weight:bold;':''}">${r.map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}
+            </table>
+            <br/>
+            <table>
+              ${statsRows.map((r, i) => `<tr style="${i===0?'background:#0f766e;color:#fff;font-weight:bold;':''}">${r.map(c => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}
+            </table>
+          </body></html>
+        `;
+        triggerDownload(new Blob(['\uFEFF' + htmlTable], { type: 'application/vnd.ms-excel;charset=utf-8' }), `Bang_Gac_${titleSuffix}.xls`);
+      }
+      showToast('Đã xuất file Excel bảng gác & thống kê!', 'success');
+    }
+
+    function exportHistoryExcel(histId) {
+      const h = state.history.find(x => x.id === histId);
+      if (!h) return;
+      const rows = [
+        [`LỊCH SỬ BẢNG GÁC - ${h.unitName}`],
+        [`Ngày: ${formatDDMMYYYY(h.date)}`],
+        [],
+        ['Ca gác', 'Khung giờ', ...h.positions.map(p => p.name)]
+      ];
+      h.shifts.forEach(sh => {
+        const line = [sh.name, `${sh.start}-${sh.end}`];
+        h.positions.forEach(pos => {
+          const ids = (h.scheduleDay[sh.id] && h.scheduleDay[sh.id][pos.id]) || [];
+          line.push(ids.map(id => h.personnelMap[id]?.name || '—').join(', ') || '—');
+        });
+        rows.push(line);
+      });
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        XLSX.utils.book_append_sheet(wb, ws, 'LichSu');
+        XLSX.writeFile(wb, `Lich_Su_Gac_${h.date}.xlsx`);
+      } else {
+        const csv = '\uFEFF' + rows.map(r => r.map(c => `"${c}"`).join(',')).join('\r\n');
+        triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `Lich_Su_Gac_${h.date}.csv`);
+      }
+      showToast('Đã xuất file Excel lịch sử!', 'success');
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* =========================================================================
+       10. UI HELPERS: MODAL, CONFIRM, TOAST
+       ========================================================================= */
+    let onModalCloseCallback = null;
+
+    function openModal(title, bodyHtml, maxWidthClass = 'max-w-md', onClose = null) {
+      onModalCloseCallback = onClose;
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4 modal-backdrop" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full ${maxWidthClass} max-h-[90vh] flex flex-col modal-panel overflow-hidden">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+              <h2 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(title)}</h2>
+              <button onclick="closeModal()" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center font-bold">✕</button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto">${bodyHtml}</div>
+          </div>
+        </div>
+      `;
+      root.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+      if (onModalCloseCallback) {
+        onModalCloseCallback();
+        onModalCloseCallback = null;
+      }
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      const root = document.getElementById('confirm-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 modal-backdrop" onclick="if(event.target===this) closeConfirm()">
+          <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 modal-panel">
+            <h3 class="text-base font-bold text-slate-900">${escapeHtml(title)}</h3>
+            <p class="text-xs sm:text-sm text-slate-600 mt-1.5">${escapeHtml(message)}</p>
+            <div class="flex justify-end gap-2 mt-5">
+              <button onclick="closeConfirm()" class="px-4 py-2 rounded-lg border border-slate-200 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50">Huỷ</button>
+              <button id="confirm-ok-btn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold">Xác nhận</button>
+            </div>
+          </div>
+        </div>
+      `;
+      root.classList.remove('hidden');
+      document.getElementById('confirm-ok-btn').onclick = () => {
+        closeConfirm();
+        onConfirm();
+      };
+    }
+
+    function closeConfirm() {
+      const root = document.getElementById('confirm-root');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-tealMil text-white border-tealMil-hover',
+        error: 'bg-red-600 text-white border-red-700',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-medium pointer-events-auto transition-all ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    /* =========================================================================
+       11. INIT
+       ========================================================================= */
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeConfirm();
+        closeModal();
+      }
+    });
+
+    window.onload = function () {
+      loadState();
+      renderApp();
+    };
+  </script>
+</body>
+</html>
